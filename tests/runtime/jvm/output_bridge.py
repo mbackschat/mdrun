@@ -1,4 +1,4 @@
-"""Qualify the application Appendable helper against independent JDK cold output."""
+"""Qualify the JVM adapter examples against the SDK and independent JDK cold output."""
 
 import base64
 import contextlib
@@ -17,7 +17,7 @@ from qualify import receive, send
 
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "sdk/jvm/examples/src/main/java/io/github/mbackschat/mdrun/example/InvocationOutput.java"
+EXAMPLES = ROOT / "sdk/jvm/examples/src/main/java/io/github/mbackschat/mdrun/example"
 SOURCES = Path(__file__).with_suffix("")
 PACKAGE = "io.github.mbackschat.mdrun.bridgefixture."
 
@@ -31,7 +31,7 @@ def digest(path):
 
 
 class Peer(contextlib.AbstractContextManager):
-    def __init__(self, java, classpath, options):
+    def __init__(self, java, classpath, options, main=PACKAGE + "BridgeWorker"):
         self.directory = tempfile.TemporaryDirectory(prefix="mdrun-output-peer-")
         self.root = Path(self.directory.name)
         self.listener = socket.socket()
@@ -46,7 +46,7 @@ class Peer(contextlib.AbstractContextManager):
             config = self.root / "worker.json"
             config.write_text(json.dumps({**identity, "connect": {"host": "127.0.0.1", "port": self.listener.getsockname()[1]}}))
             config.chmod(0o600)
-            self.process = subprocess.Popen([str(java), *options, "-cp", classpath, PACKAGE + "BridgeWorker", str(config)],
+            self.process = subprocess.Popen([str(java), *options, "-cp", classpath, main, str(config)],
                                             cwd=self.root, stdin=subprocess.DEVNULL, stdout=self.diagnostics, stderr=self.diagnostics)
             peers = {}
             for _ in range(2):
@@ -124,9 +124,8 @@ class OutputBridge(unittest.TestCase):
         cls.cold.mkdir(); cls.worker.mkdir()
         compile_options = [str(cls.java.with_name("javac")), "--release", "21", "-proc:none", "-encoding", "UTF-8", "-Xlint:all", "-Werror"]
         subprocess.run([*compile_options, "-d", str(cls.cold), str(SOURCES / "Scenario.java"), str(SOURCES / "ColdMain.java")], check=True, timeout=60)
-        sources = [SOURCES / "Scenario.java", SOURCES / "BridgeWorker.java"]
-        if HELPER.exists():
-            sources.append(HELPER)
+        sources = [SOURCES / "Scenario.java", SOURCES / "BridgeWorker.java", SOURCES / "ParserFailures.java",
+                   EXAMPLES / "InvocationOutput.java", EXAMPLES / "ParseWorker.java"]
         subprocess.run([*compile_options, "-cp", os.pathsep.join(jars), "-d", str(cls.worker), *map(str, sources)], check=True, timeout=60)
         cls.classpath = os.pathsep.join([str(cls.worker), *jars])
 
@@ -150,6 +149,30 @@ class OutputBridge(unittest.TestCase):
         for stream in paths:
             self.assertEqual(paths[stream].stat().st_size, cold_paths[stream].stat().st_size, stream)
             self.assertEqual(digest(paths[stream]), digest(cold_paths[stream]), stream)
+
+    def test_owned_parse_diagnostic_allows_reuse_after_join(self):
+        main = "io.github.mbackschat.mdrun.example.ParseWorker"
+        with Peer(self.java, self.classpath, self.options("UTF-8", "UTF-8"), main) as host:
+            cases = [("42", 0, b"42\n", b""), ("oops", 2, b"", b"expected an integer\n"), ("+007", 0, b"7\n", b"")]
+            for index, (value, status, stdout, stderr) in enumerate(cases):
+                request = str(index)
+                host.invoke("parse", request, value)
+                frame, paths = host.result(request)
+                self.assertEqual(frame, {"kind": "complete", "request_id": request, "exit_code": status})
+                self.assertEqual(paths["stdout"].read_bytes(), stdout)
+                self.assertEqual(paths["stderr"].read_bytes(), stderr)
+                host.release(request)
+            self.assertEqual(host.shutdown(), 0)
+
+    def test_unowned_diagnostic_unexpected_failure_and_live_parser_forbid_reuse(self):
+        for mode, reason in [("unowned", "uncaught_exception"), ("unexpected", "uncaught_exception"),
+                             ("stalled", "invocation_failed")]:
+            with self.subTest(mode=mode), Peer(self.java, self.classpath, [], PACKAGE + "ParserFailures") as host:
+                host.invoke("parse", "one", mode)
+                frame, paths = host.result()
+                self.assertEqual(frame, {"kind": "fault", "request_id": "one", "reason": reason})
+                self.assertTrue(all(path.stat().st_size == 0 for path in paths.values()))
+                self.assertEqual(host.process.wait(timeout=3), 70)
 
     def test_raw_cold_parity_preserves_charsets_surrogates_ranges_and_nonzero_reuse(self):
         for out, err in [("UTF-8", "UTF-8"), ("US-ASCII", "ISO-8859-1"), ("UTF-16", "UTF-8")]:

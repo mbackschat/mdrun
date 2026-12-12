@@ -19,10 +19,11 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 | --- | --- |
 | Compare ordinary mdrun verification with warm Python reuse | [Runnable Python demo](examples/warm-python.md) |
 | Connect an application, run a session or verify documents in parallel | [Session guide](guides/sessions.md) |
+| Keep a Gradle worker out of a CLI distribution | [Gradle example](../examples/gradle-jvm/README.md) |
 | Write a Python worker adapter | [Python SDK](../sdk/python/README.md) |
 | Write a Node worker adapter | [Node SDK](../sdk/node/README.md) |
 | Write a Java 21 worker adapter | [JVM SDK](../sdk/jvm/README.md) |
-| Adapt a JVM application that writes through `Appendable` | [JVM character output example](../sdk/jvm/examples/README.md) |
+| Isolate JVM `Appendable` output and handle parser errors | [JVM adapter examples](../sdk/jvm/examples/README.md) |
 | Pin SDK artifacts for local development and CI | [SDK distribution](sdk-distribution.md) |
 | Understand where reuse saves time and reproduce the measurements | [Performance](performance.md) |
 

@@ -1,0 +1,59 @@
+plugins {
+    id 'application'
+}
+
+application {
+    mainClass = 'example.Greet'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+sourceSets {
+    worker
+}
+
+def prepareSdk = tasks.register('prepareSdk', Exec) {
+    def helper = file(providers.gradleProperty('sdkHelper').getOrElse('../../scripts/prepare_sdk.py'))
+    def archive = providers.gradleProperty('sdkArchive').orNull
+    def offline = gradle.startParameter.offline
+    def sdk = layout.buildDirectory.dir('sdk').get().asFile
+    def helperHash = '126970d8dfdb7c98847968bb29fade064d9ccd2a0b2aa63ca04762452f804127'
+    def archiveHash = 'ef607406cf907a88f632ab5b8cc54117b03c1daa51cb99c8180df67df3e118b0'
+    inputs.file(helper)
+    if (archive != null) {
+        inputs.file(archive)
+    }
+    inputs.property('helperHash', helperHash)
+    inputs.property('archiveHash', archiveHash)
+    outputs.dir(sdk)
+    commandLine 'python3', helper, '--runtime', 'jvm', '--version', '0.1.0',
+            '--sha256', archiveHash, '--output', sdk
+    args(archive == null ? ['--download'] : ['--archive', archive])
+    doFirst {
+        if (offline && archive == null) {
+            throw new GradleException('Supply -PsdkArchive=/path/to/mdrun-sdk-jvm-v0.1.0.tar.gz for offline preparation')
+        }
+        if (helper.bytes.digest('SHA-256') != helperHash) {
+            throw new GradleException('Unexpected prepare_sdk.py SHA-256')
+        }
+        // The helper publishes a new directory and refuses to replace an existing one.
+        sdk.deleteDir()
+    }
+}
+
+dependencies {
+    workerImplementation sourceSets.main.output
+    workerCompileOnly files(layout.buildDirectory.file('sdk/mdrun-sdk.jar')).builtBy(prepareSdk)
+}
+
+def workerJar = tasks.register('workerJar', Jar) {
+    archiveClassifier = 'worker'
+    from sourceSets.worker.output
+}
+
+tasks.register('verifyMdrun', Exec) {
+    dependsOn tasks.installDist, workerJar
+    commandLine 'python3', 'check.py', providers.gradleProperty('mdrun').getOrElse('mdrun')
+}

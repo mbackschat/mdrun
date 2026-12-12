@@ -50,6 +50,8 @@ A successful preparation leaves one verified SDK directory. Connect it only to t
 
 Preparation does not produce a running application. Implement classification, invocation and reset using the [JVM](../sdk/jvm/README.md), [Node](../sdk/node/README.md) or [Python](../sdk/python/README.md) guide. Keep the independent cold launcher on its ordinary application entry point and dependencies, without the SDK. Then create a [binding](guides/sessions.md#what-you-prepare) that points to both prepared launchers and compare repeated cold and required-warm calls.
 
+For a JVM project, try the [development-only Gradle example](../examples/gradle-jvm/README.md). Its ordinary build works offline without an SDK. One optional task verifies the pinned helper and downloaded or local archive, builds a separate worker, checks the installed CLI for leaked dependencies and runs the same document both ways. The example explains how to keep the SDK's Jackson jar off the application classpath.
+
 ## Release files
 
 | Asset | Contents and requirements |

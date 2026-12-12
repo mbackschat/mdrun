@@ -61,7 +61,7 @@ Each accepted `hello` call writes the UTF-8 bytes `hello\n` to invocation stdout
 
 The example's empty reset is justified only by its stateless, synchronous behavior. A real adapter must stop and inspect its own threads, executors, children and other resources, reread mutable inputs and qualify failure-then-success behavior against independently launched packaged cold execution. Do not copy an empty reset into an adapter that owns work requiring cleanup.
 
-For callable applications taking `Appendable`, the separate [application output example](examples/README.md) preserves process-stream charsets while enforcing invocation lifetime before character encoding. Close its admission inside `invoke`, before returning. It is a small application helper outside the SDK package; global stream routing and application reset/resource checks remain the adapter's responsibility.
+For callable applications taking `Appendable`, the [application output helper](examples/README.md) preserves process-stream charsets and checks invocation lifetime before character encoding. Close it inside `invoke`, before returning. The [parser example](examples/README.md#handle-an-owned-diagnostic) shows how to report an expected error from an application thread, verify that it stopped and leave unrelated uncaught exceptions to the SDK. Both examples live outside the SDK package.
 
 ## Connect it to a session
 

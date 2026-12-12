@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fix warm calls on macOS that exited with status 125 when reading from or writing to `/dev/null`. Direct redirection now works for stdin, stdout and stderr.
+- Add runnable JVM examples for development-only Gradle integration and safe handling of parser diagnostics.
 
 ## 0.1.0 — 2026-11-16
 

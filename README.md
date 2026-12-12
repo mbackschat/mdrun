@@ -258,6 +258,8 @@ In either case, your binding names the CLI command and provides two launch comma
 
 Start with the [Node adapter example](sdk/node/README.md) or the [Java 21 adapter example](sdk/jvm/README.md#implement-an-adapter). You supply the adapter and binding around your application; changing a launch command alone cannot make an arbitrary script or JAR safely reusable.
 
+The [Gradle example](examples/gradle-jvm/README.md) runs one document through a packaged Java CLI and a development-only worker. It checks that both produce the recorded greetings and that the distribution contains only the CLI. For code that writes characters or starts a parser thread, see the [JVM output and diagnostic examples](sdk/jvm/examples/README.md).
+
 ### Verify independent documents in parallel
 
 Have a folder of demonstrations? `verify-many --jobs 2` checks two independent documents at a time, each with its own warm worker. The demo runner includes this step. See the [batch guide](docs/guides/sessions.md#independent-documents) for scheduling and reports.
