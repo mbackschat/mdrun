@@ -113,7 +113,145 @@ impl Drop for Fixture {
     }
 }
 
+#[test]
+fn trace_keeps_parallel_document_identity_and_does_not_replace_reports() {
+    let fixture = Fixture::new();
+    for name in ["one", "two"] {
+        fixture.document(&format!("{name}.md"), name, name);
+        fixture.write(&format!("{name}.go"), b"");
+    }
+    let files = ["one.md", "two.md"];
+    let output = fixture
+        .command_extra("2", &files, &["--trace", "./batch.json"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!fixture.0.join("one.started").exists());
+    let output = fixture
+        .command_extra("2", &files, &["--trace", "calls.jsonl"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = fixture.report();
+    let path = fixture.0.join("calls.jsonl");
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let content = fs::read_to_string(&path).unwrap();
+    let mut seen = Vec::new();
+    for line in content.lines() {
+        let event: Value = serde_json::from_str(line).unwrap();
+        let i = event["document_index"].as_u64().unwrap() as usize;
+        assert_eq!(
+            event["session_id"],
+            report["documents"][i]["session"]["session_id"]
+        );
+        assert_eq!(event["document"], files[i]);
+        assert_eq!(event["ordinal"], 1);
+        assert_eq!(
+            event["request_id"],
+            report["documents"][i]["session"]["application_statuses"][0]["request_id"]
+        );
+        if event["event"] == "released" {
+            assert_eq!(event["cold_reason"], "explicit_cold");
+            seen.push(i);
+        }
+    }
+    seen.sort();
+    assert_eq!(seen, [0, 1]);
+    let output = fixture
+        .command_extra("2", &files, &["--trace", "calls.jsonl"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert_eq!(fs::read_to_string(path).unwrap(), content);
+    assert_eq!(fixture.report(), report);
+}
+
+#[test]
+fn trace_protects_new_destinations_on_case_insensitive_volumes() {
+    let fixture = Fixture::new();
+    fixture.document("example.md", "one", "one");
+    if !fixture.0.join("EXAMPLE.MD").exists() {
+        return;
+    }
+    fixture.write("one.go", b"");
+    for option in ["--report", "--output"] {
+        let run = Command::new(env!("CARGO_BIN_EXE_mdrun"))
+            .current_dir(&fixture.0)
+            .args([
+                "verify",
+                "--binding",
+                "binding.json",
+                "--mode",
+                "cold",
+                "--trace",
+                "trace",
+                option,
+                "TRACE",
+                "example.md",
+            ])
+            .output()
+            .unwrap();
+        assert!(!run.status.success(), "{option}");
+        assert!(!fixture.0.join("one.started").exists());
+        assert!(!fixture.0.join("trace").exists());
+    }
+}
+
+#[test]
+fn trace_single_verify_protects_output_and_records_original_document_name() {
+    let fixture = Fixture::new();
+    fixture.document("example.md", "one", "one");
+    fixture.write("one.go", b"");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mdrun"));
+    command.current_dir(&fixture.0).args([
+        "verify",
+        "--binding",
+        "binding.json",
+        "--mode",
+        "cold",
+        "--trace",
+        "events",
+        "example.md",
+    ]);
+    let success = command.output().unwrap();
+    assert!(
+        success.status.success(),
+        "{}",
+        String::from_utf8_lossy(&success.stderr)
+    );
+    let events = fs::read_to_string(fixture.0.join("events")).unwrap();
+    let event: Value = serde_json::from_str(events.lines().last().unwrap()).unwrap();
+    assert_eq!(event["document"], "example.md");
+    assert_eq!(event["event"], "released");
+    let conflict = Command::new(env!("CARGO_BIN_EXE_mdrun"))
+        .current_dir(&fixture.0)
+        .args([
+            "verify",
+            "--binding",
+            "binding.json",
+            "--mode",
+            "cold",
+            "--trace",
+            "copy.md",
+            "--output",
+            "./copy.md",
+            "example.md",
+        ])
+        .output()
+        .unwrap();
+    assert!(!conflict.status.success());
+    assert!(!fixture.0.join("copy.md").exists());
+}
+
 struct OwnedBatch(Child);
+
 impl OwnedBatch {
     fn finish(&mut self) -> std::process::ExitStatus {
         self.finish_within(Duration::from_secs(15))

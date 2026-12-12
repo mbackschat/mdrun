@@ -158,17 +158,25 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
             binding,
             mode,
             report,
+            trace,
             require_warm,
         } => {
             if let Some(binding) = binding {
                 let cwd = std::env::current_dir().map_err(|error| error.to_string())?;
-                if let Some(report) = report {
+                if report.is_some() || trace.is_some() {
                     let mut protected = vec![cwd.join(path), cwd.join(binding)];
                     if let Some(output) = output {
                         protected.push(cwd.join(output));
                     }
-                    if crate::session::report::conflicts(&cwd.join(report), &protected)? {
+                    if let Some(report) = report
+                        && crate::session::report::conflicts(&cwd.join(report), &protected)?
+                    {
                         return Err("execution report conflicts with an input or output".to_owned());
+                    }
+                    if let Some(trace) = trace
+                        && crate::session::report::conflicts(&cwd.join(trace), &protected)?
+                    {
+                        return Err("trace conflicts with an input or output".to_owned());
                     }
                 }
                 let mut command = vec![
@@ -186,9 +194,16 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
                     binding: binding.clone(),
                     mode: mode.unwrap_or(crate::session::Mode::Fast),
                     report: report.clone(),
+                    trace: trace.clone(),
                     require_warm: *require_warm,
                 };
-                return crate::session::host::run(&options, &command, workdir);
+                return crate::session::host::run(
+                    &options,
+                    &command,
+                    workdir,
+                    Some(path),
+                    output.as_deref(),
+                );
             }
             let doc = read(path)?;
             let mut replacements = Vec::new();
@@ -260,7 +275,7 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
             stdout(discovery::preview(&doc, *block)?)?;
         }
         Action::Session { options, command } => {
-            return crate::session::host::run(options, command, workdir);
+            return crate::session::host::run(options, command, workdir, None, None);
         }
         Action::Custodian { config } => {
             return crate::session::custody::run_custodian(config)

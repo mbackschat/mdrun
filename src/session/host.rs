@@ -22,6 +22,7 @@ use super::client::{ClientConfig, NativeRequest, Reply};
 use super::config::{Binding, Connect, WorkerConfig, cleanup_grace};
 use super::context::{NativeContext, SESSION_ENV};
 use super::custody::{self, Custody, CustodyConfig, CustodyEvent, PayloadStatus, SpawnSpec};
+use super::trace::{Call, Trace, TraceFile};
 use super::wakeup::{Notifier, Wakeup};
 use super::wire::{self, Frame, Role, Terminal};
 use super::{Mode, Options};
@@ -350,6 +351,7 @@ enum Phase {
 }
 
 struct Invocation {
+    trace: Option<Call>,
     request: NativeRequest,
     descriptors: Vec<OwnedFd>,
     input: Reader<UnixStream>,
@@ -375,6 +377,7 @@ impl Invocation {
         )?;
         let output = Writer::new(connection.socket, notifier)?;
         Ok(Self {
+            trace: None,
             request: connection.request,
             descriptors: connection.descriptors,
             input,
@@ -400,6 +403,23 @@ impl Invocation {
 
     fn id(&self) -> &str {
         &self.request.request_id
+    }
+
+    fn record(&mut self, phase: &str) {
+        if let Some(trace) = &mut self.trace {
+            trace.phase(phase);
+        }
+    }
+
+    fn finish_delivery(&mut self) -> bool {
+        if matches!(self.phase, Phase::ClientRelease)
+            && self.pending.is_none()
+            && self.output.inflight == 0
+        {
+            self.record("released");
+            return true;
+        }
+        false
     }
 }
 
@@ -517,6 +537,7 @@ impl State {
 }
 
 pub struct PreparedSession {
+    trace: Option<Trace>,
     options: Options,
     binding: Binding,
     command: Vec<OsString>,
@@ -614,6 +635,7 @@ impl PreparedSession {
         let executable = std::env::current_exe()
             .map_err(|_| "cannot resolve native host executable".to_owned())?;
         Ok(Self {
+            trace: None,
             options,
             binding,
             command,
@@ -627,13 +649,29 @@ impl PreparedSession {
         })
     }
 
+    pub(super) fn with_trace(
+        mut self,
+        file: Option<&TraceFile>,
+        document: Option<&Path>,
+        index: Option<usize>,
+    ) -> Self {
+        self.trace = file.map(|file| Trace::new(file, document, index));
+        self
+    }
+
     pub fn observe_failure(mut self, observer: Arc<AtomicBool>) -> Self {
         self.failure_observer = Some(observer);
         self
     }
 }
 
-pub fn run(options: &Options, command: &[OsString], workdir: Option<&Path>) -> Result<i32, String> {
+pub fn run(
+    options: &Options,
+    command: &[OsString],
+    workdir: Option<&Path>,
+    document: Option<&Path>,
+    output: Option<&Path>,
+) -> Result<i32, String> {
     if std::env::var_os(SESSION_ENV).is_some() {
         return Err("nested managed sessions are unsupported".to_owned());
     }
@@ -664,11 +702,16 @@ pub fn run(options: &Options, command: &[OsString], workdir: Option<&Path>) -> R
         deadline,
     )?;
     prepared.started = started;
+    let trace = TraceFile::create(options.trace.as_deref(), options.report.as_deref(), output)?;
+    let prepared = prepared.with_trace(trace.as_ref(), document, None);
     if let Some(report) = &report_file {
         report.invalidate_previous()?;
     }
     let outcome = run_prepared(prepared, stdio, None)?;
     outcome.publish(report_file.as_mut())?;
+    if let Some(error) = trace.as_ref().and_then(TraceFile::error) {
+        return Err(error.into());
+    }
     Ok(outcome.status)
 }
 
@@ -678,6 +721,7 @@ pub fn run_prepared(
     scoped: Option<ScopedCustody>,
 ) -> Result<SessionOutcome, String> {
     let PreparedSession {
+        trace,
         options,
         binding,
         command,
@@ -709,7 +753,10 @@ pub fn run_prepared(
         .set_nonblocking(true)
         .map_err(|_| "cannot configure native listener".to_owned())?;
     let identity = Identity {
-        session_id: uuid::Uuid::new_v4().to_string(),
+        session_id: trace.as_ref().map_or_else(
+            || uuid::Uuid::new_v4().to_string(),
+            |trace| trace.session_id.clone(),
+        ),
         artifact_id: binding.artifact_id.clone(),
         token: format!(
             "{}{}",
@@ -786,6 +833,10 @@ pub fn run_prepared(
             let null = File::open("/dev/null").map_err(|_| "cannot open worker null input")?;
             let mut argv: Vec<OsString> = binding.worker_argv.iter().map(Into::into).collect();
             argv.push(worker_path.into_os_string());
+            let launch = Instant::now();
+            if let Some(trace) = &trace {
+                trace.worker("worker_launch", launch);
+            }
             custody
                 .spawn(
                     "worker",
@@ -807,6 +858,9 @@ pub fn run_prepared(
                 &mut state,
                 &wakeup,
             )?);
+            if let Some(trace) = &trace {
+                trace.worker("worker_ready", launch);
+            }
         }
         replay_started = Some(Instant::now());
         custody
@@ -818,6 +872,7 @@ pub fn run_prepared(
             .map_err(|_| "cannot launch author under native custody")?;
         coordinate(
             Scope {
+                trace: trace.as_ref(),
                 options: &options,
                 binding: &binding,
                 baseline: &baseline,
@@ -1049,6 +1104,7 @@ fn wait_for_activity(
 }
 
 struct Scope<'a> {
+    trace: Option<&'a Trace>,
     options: &'a Options,
     binding: &'a Binding,
     baseline: &'a NativeContext,
@@ -1066,6 +1122,7 @@ fn coordinate(
     worker: &mut Option<Worker>,
 ) -> Result<(), String> {
     let Scope {
+        trace,
         options,
         binding,
         baseline,
@@ -1163,6 +1220,7 @@ fn coordinate(
                     return Err("duplicate invocation identity".to_owned());
                 }
                 let mut invocation = Invocation::new(connection, wakeup.notifier())?;
+                invocation.trace = trace.map(|trace| trace.admit(seen.len(), invocation.id()));
                 let reason = baseline_cold.map(str::to_owned).or_else(|| {
                     invocation
                         .request
@@ -1216,6 +1274,7 @@ fn coordinate(
                         signal,
                     });
                     invocation.phase = Phase::ColdAcknowledgement;
+                    invocation.record("returned");
                     progress = true;
                     state.application_statuses.push(json!({"request_id":invocation.id(),"route":"cold","exit_code":exit_code,"signal":signal}));
                 }
@@ -1240,9 +1299,7 @@ fn coordinate(
                     Err(TryRecvError::Empty) => {}
                 }
             }
-            release = matches!(invocation.phase, Phase::ClientRelease)
-                && invocation.pending.is_none()
-                && invocation.output.inflight == 0;
+            release = invocation.finish_delivery();
         }
         if release {
             active = None;
@@ -1283,10 +1340,7 @@ fn finish_release(active: &mut Option<Invocation>) -> Result<bool, String> {
     let mut progress = false;
     if let Some(invocation) = active.as_mut() {
         progress |= invocation.output.flush(&mut invocation.pending)?;
-        if matches!(invocation.phase, Phase::ClientRelease)
-            && invocation.pending.is_none()
-            && invocation.output.inflight == 0
-        {
+        if invocation.finish_delivery() {
             *active = None;
             progress = true;
         }
@@ -1335,11 +1389,15 @@ fn worker_frame(
             }
             worker.pending = Some(Frame::Invoke { request_id });
             active.phase = Phase::Accepting;
+            if let Some(trace) = &mut active.trace {
+                trace.route(None, false);
+            }
             state.warm_calls += 1;
             Ok(())
         }
         frame @ Frame::Accepted { .. } if matches!(active.phase, Phase::Accepting) => {
             active.phase = Phase::Running;
+            active.record("accepted");
             active.send(frame)
         }
         frame @ Frame::Output { sequence, .. } if matches!(active.phase, Phase::Running) => {
@@ -1364,6 +1422,7 @@ fn worker_frame(
                 return Err("worker completed with outstanding stdin credit".to_owned());
             }
             active.phase = Phase::WarmAcknowledgement(exit_code);
+            active.record("returned");
             state.application_statuses.push(json!({"request_id":active.id(),"route":"warm","exit_code":exit_code,"signal":null}));
             active.send(frame)
         }
@@ -1384,6 +1443,14 @@ fn client_frame(
         return Err("native client invocation identity mismatch".to_owned());
     }
     match frame {
+        Frame::Fault { reason, .. }
+            if matches!(
+                reason.as_str(),
+                "native_stdin_failed" | "native_stdout_failed" | "native_stderr_failed"
+            ) =>
+        {
+            Err(reason)
+        }
         frame @ Frame::Stdin { .. } if matches!(active.phase, Phase::Running) => {
             let Frame::Stdin { ref base64, .. } = frame else {
                 unreachable!()
@@ -1416,6 +1483,7 @@ fn client_frame(
                     request_id: active.id().to_owned(),
                 });
                 active.phase = Phase::WorkerRelease;
+                active.record("acknowledged");
                 Ok(())
             }
             Phase::ColdAcknowledgement
@@ -1423,6 +1491,7 @@ fn client_frame(
                     == Some((exit_code, signal)) =>
             {
                 active.phase = Phase::ClientRelease;
+                active.record("acknowledged");
                 active.send(Frame::Released {
                     request_id: active.id().to_owned(),
                 })
@@ -1441,6 +1510,9 @@ fn route_cold(
     custody: &mut CustodyAccess,
     state: &mut State,
 ) -> Result<(), String> {
+    if let Some(trace) = &mut active.trace {
+        trace.route(Some(reason), options.require_warm);
+    }
     if options.require_warm {
         return Err(format!(
             "warm execution is required but invocation requires cold execution ({reason})"
@@ -1709,6 +1781,7 @@ mod tests {
         let (outgoing, _messages) = mpsc::sync_channel(1);
         let (completed, delivered) = mpsc::sync_channel(1);
         let invocation = Invocation {
+            trace: None,
             request: request(),
             descriptors: Vec::new(),
             input: Reader {

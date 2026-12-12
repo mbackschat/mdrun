@@ -4,7 +4,7 @@
 .SH NAME
 mdrun\-verify\-many \- Verify independent documents with bounded cooperative sessions
 .SH SYNOPSIS
-\fBmdrun verify\-many\fR [\fB\-\-workdir\fR] [\fB\-\-jobs\fR] [\fB\-\-share\-resources\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fIFILE\fR>
+\fBmdrun verify\-many\fR [\fB\-\-workdir\fR] [\fB\-\-jobs\fR] [\fB\-\-share\-resources\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fIFILE\fR>
 .SH DESCRIPTION
 Verify independent documents with bounded cooperative sessions
 .SH OPTIONS
@@ -36,6 +36,9 @@ cold
 .TP
 \fB\-\-report\fR \fI<REPORT>\fR
 Write an aggregate report outside recorded document output
+.TP
+\fB\-\-trace\fR \fI<FILE>\fR
+Stream timings for all documents to a new private JSON Lines file
 .TP
 \fB\-\-require\-warm\fR
 Reject calls that cannot execute warm

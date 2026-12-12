@@ -7,6 +7,7 @@ pub(crate) mod custody;
 pub(crate) mod host;
 mod platform;
 pub(crate) mod report;
+mod trace;
 mod wakeup;
 mod wire;
 
@@ -29,6 +30,9 @@ pub struct Options {
     /// Write a versioned execution report outside application output.
     #[arg(long)]
     pub report: Option<PathBuf>,
+    /// Stream invocation timings to a new private JSON Lines file.
+    #[arg(long, value_name = "FILE")]
+    pub trace: Option<PathBuf>,
     /// Fail before executing calls that would use the cold launcher.
     #[arg(long)]
     pub require_warm: bool,

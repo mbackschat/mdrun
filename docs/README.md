@@ -19,6 +19,7 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 | --- | --- |
 | Compare ordinary mdrun verification with warm Python reuse | [Runnable Python demo](examples/warm-python.md) |
 | Connect an application, run a session or verify documents in parallel | [Session guide](guides/sessions.md) |
+| Locate a slow or interrupted call | [Invocation trace](guides/sessions.md#reading-an-invocation-trace) |
 | Keep a Gradle worker out of a CLI distribution | [Gradle example](../examples/gradle-jvm/README.md) |
 | Write a Python worker adapter | [Python SDK](../sdk/python/README.md) |
 | Write a Node worker adapter | [Node SDK](../sdk/node/README.md) |

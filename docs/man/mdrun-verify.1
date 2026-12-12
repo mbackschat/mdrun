@@ -4,7 +4,7 @@
 .SH NAME
 mdrun\-verify \- Replay executable blocks and report changed output
 .SH SYNOPSIS
-\fBmdrun verify\fR [\fB\-\-output\fR] [\fB\-\-workdir\fR] [\fB\-\-binding\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
+\fBmdrun verify\fR [\fB\-\-output\fR] [\fB\-\-workdir\fR] [\fB\-\-binding\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
 Replay executable blocks and report changed output
 .SH OPTIONS
@@ -33,6 +33,9 @@ cold
 .TP
 \fB\-\-report\fR \fI<REPORT>\fR
 Write a versioned session report outside recorded output
+.TP
+\fB\-\-trace\fR \fI<FILE>\fR
+Stream invocation timings to a new private JSON Lines file
 .TP
 \fB\-\-require\-warm\fR
 Reject calls that cannot execute warm

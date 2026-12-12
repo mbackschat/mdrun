@@ -56,6 +56,8 @@ Fast execution is the ordinary development route for qualified cooperative bindi
 | Scheduling | Bounded parallel independent documents; document failure stops admission and drains healthy launched peers; cancellation or custody-wide failure stops all scopes |
 | Reporting | Versioned machine-readable application/infrastructure results, route counts/reasons, worker starts, identities and preparation/replay timing; no credentials or report data in captured command output |
 
+For diagnostics, `session`, bound `verify` and `verify-many` accept `--trace FILE`. The [invocation trace](guides/sessions.md#reading-an-invocation-trace) records startup and call progress in a new private file. The version-1 report and process exit status remain authoritative.
+
 ## Platforms and distribution
 
 Target macOS and Linux first. A small standalone native host is required; target runtimes remain external. More than one host process may implement supervision/forwarding. Qualify exact OS/architecture versions and a representative binary-size budget before release. Windows qualification is [deferred](DEFERRED.md).

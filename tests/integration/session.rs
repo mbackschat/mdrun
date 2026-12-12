@@ -633,6 +633,26 @@ fn jvm_shell_equivalence_is_opt_in_and_matches_independent_cold() {
 
 #[test]
 #[ignore = "requires independently prepared JVM fixtures selected by MDRUN_JVM_FIXTURE"]
+fn jvm_masked_descriptor_failure_reaches_the_host_report() {
+    let fixture = Fixture::new();
+    jvm_shell_binding(&fixture, true);
+    // Outstanding input credit keeps worker completion from racing the fault.
+    let output = fixture.run(
+        &["--require-warm"],
+        &["/bin/bash", "-c", "tool echo 0>/dev/null || true"],
+    );
+    let report = fixture.report();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(report["author_status"]["exit_code"], 0);
+    assert_eq!(
+        report["infrastructure_failure"], "native_stdin_failed",
+        "{report}"
+    );
+    assert_eq!(report["cleanup"]["outcome"], "clean");
+}
+
+#[test]
+#[ignore = "requires independently prepared JVM fixtures selected by MDRUN_JVM_FIXTURE"]
 fn jvm_null_redirection_preserves_streams_statuses_and_worker_reuse() {
     let fixture = Fixture::new();
     jvm_shell_binding(&fixture, true);

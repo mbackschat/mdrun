@@ -63,6 +63,8 @@ A forwarded call attached to a terminal on stdin, stdout or stderr selects cold.
 
 Successful verification tells you that recorded output matched. The reports tell you how calls ran and whether cleanup succeeded. Inspect `outcome`, `infrastructure_failure` and `cleanup.outcome` before interpreting `warm_calls`, `cold_calls`, `cold_reasons` and `worker_starts`. Application statuses remain separate from session health: a shell that masks a failed forwarding client cannot turn a poisoned session into success. Unmeasured preparation time is reported as unavailable, not zero.
 
+When a forwarded stream fails, the host may receive `native_stdin_failed`, `native_stdout_failed` or `native_stderr_failed` in `infrastructure_failure`. If the connection fails first, the report can show only a transport error. Both outcomes fail the session.
+
 ## Independent documents
 
 When documents use independent inputs and side effects, check several at once:
@@ -133,6 +135,38 @@ The aggregate `verify-many` report has its own `version: 1`, `tool`, `outcome`, 
 | Document `state: completed` | Contains integer `status` and a `session` report. Completed means a session report was produced; the status/report can still indicate failure. |
 | Document `state: failed` | Contains string `error`; no valid session report was produced for that admitted document. |
 | Document `state: not_started` | Contains string `reason` equal to `admission_stopped`; the document was not admitted. |
+
+## Reading an invocation trace
+
+When a walkthrough slows down, use `--trace` to separate worker startup from individual calls. Supply a new filename each time. The trace is an optional JSON Lines diagnostic. Keep using the versioned report and the command's exit status to decide whether verification passed.
+
+```sh
+mdrun verify demo.md --binding binding.json --report run.json --trace calls.jsonl
+```
+
+Look for `worker_ready` to see how long startup took. Compare `released` records to find slow calls. With jq installed, the following command shows the five longest completed calls, including any that took a cold route.
+
+```sh
+jq -s 'map(select(.event == "released")) | sort_by(.elapsed_ms) | reverse | .[:5]' calls.jsonl
+```
+
+Each call has a one-based `ordinal` within its session. Match `session_id` and `request_id` to the report for the application status. A shell block can invoke the binding several times or skip it entirely, so the ordinal counts forwarded calls rather than Markdown blocks.
+
+| Event | What the host observed |
+| --- | --- |
+| `worker_launch`, `worker_ready` | Time from requesting a worker launch through authenticated readiness. Cold-only sessions omit these events. |
+| `admitted` | The host admitted the native request. This starts the call's monotonic clock. |
+| `routed`, `rejected` | The host selected `route` and, for cold calls, `cold_reason`. Rejection means `--require-warm` prevented execution. |
+| `accepted` | The warm worker acknowledged the invocation. |
+| `returned` | The worker reported completion after reset, or the cold process exited and its group was cleaned up. |
+| `acknowledged`, `released` | The client acknowledged completion, then the host finished sending the final release. |
+| `interrupted` | An admitted call ended before final release. Inspect `last_phase` and the session report. |
+
+`elapsed_ms` is cumulative for that worker startup or call. Call time includes routing, execution, output delivery and release. While a call is stuck, look for its latest event. A killed host may leave only earlier records or a partial final line. Never retry a call on the strength of an incomplete trace.
+
+`session` leaves `document` null. Bound `verify` and `verify-many` include the supplied document name. Concurrent batch events may interleave, so use the zero-based `document_index` to distinguish repeated names. Avoid adding overlapping durations or subtracting them from batch time to estimate shell overhead.
+
+The host creates a private file in the caller's directory unless given another path. Use a local filesystem with enough space. Synchronous writes add to elapsed time. The trace omits the argument list, environment, stream bytes and configuration. Document names and refusal codes are visible, so use stable non-sensitive adapter codes. Codes outside 1–64 ASCII letters, digits and underscores appear as `adapter_refusal`. A trace write failure makes the command fail after normal cleanup and can leave an incomplete trace.
 
 ## Context and ownership limits
 

@@ -43,6 +43,81 @@ fn fixture() -> Fixture {
 
 #[test]
 #[ignore = "requires a prepared Python runtime selected by MDRUN_PYTHON"]
+fn trace_identifies_delayed_refused_and_interrupted_calls_without_payloads() {
+    let fixture = Fixture::new();
+    let mut config = binding();
+    config["context"]["environment"]["PWD"] = json!(fixture.0);
+    config["context"]["environment"]["PRIVATE_VALUE"] = json!("private-env-value");
+    config["warm_ignore_env"] = json!(["SHLVL", "_"]);
+    fixture.write("binding.json", serde_json::to_vec(&config).unwrap());
+    let script = "tool ignore; tool delayed secret-argument; tool ignore; tool refuse secret-path; tool throw_after_input || true";
+    let plain = fixture.run(&[], &["/bin/bash", "-c", script]);
+    let before = fixture.report();
+    let traced = fixture.run(&["--trace", "calls.jsonl"], &["/bin/bash", "-c", script]);
+    assert_eq!(traced.status.code(), Some(1));
+    assert_eq!(traced.stdout, b"okdelayed outputokcold refusal\n");
+    assert_eq!(traced.stdout, plain.stdout);
+    let after = fixture.report();
+    for key in [
+        "outcome",
+        "warm_calls",
+        "cold_calls",
+        "worker_starts",
+        "cold_reasons",
+        "author_status",
+    ] {
+        assert_eq!(before[key], after[key], "{key}");
+    }
+    assert_eq!(after["author_status"]["exit_code"], 0);
+    assert_eq!(after["cleanup"]["outcome"], "clean");
+    let raw = fs::read_to_string(fixture.0.join("calls.jsonl")).unwrap();
+    for secret in [
+        "secret-argument",
+        "secret-path",
+        "private-env-value",
+        "delayed output",
+        "cold refusal",
+        "private callback detail",
+    ] {
+        assert!(!raw.contains(secret), "{secret}");
+    }
+    let events: Vec<Value> = raw
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(events[0]["event"], "worker_launch");
+    assert!(
+        events
+            .iter()
+            .all(|e| e["session_id"] == after["session_id"] && e["document"].is_null())
+    );
+    assert_eq!(events[1]["event"], "worker_ready");
+    assert!(events[1]["elapsed_ms"].is_u64());
+    let released: Vec<_> = events.iter().filter(|e| e["event"] == "released").collect();
+    assert_eq!(released.len(), 4);
+    for (i, event) in released.iter().enumerate() {
+        let status = &after["application_statuses"][i];
+        assert_eq!(event["ordinal"], i + 1);
+        assert_eq!(event["request_id"], status["request_id"]);
+        assert_eq!(event["route"], status["route"]);
+        assert_eq!(status["exit_code"], [0, 0, 0, 23][i]);
+        assert_eq!(
+            status["exit_code"],
+            before["application_statuses"][i]["exit_code"]
+        );
+    }
+    assert!(released[1]["elapsed_ms"].as_u64().unwrap() >= 120);
+    assert_eq!(released[3]["cold_reason"], "unsupported_command");
+    let last = events.last().unwrap();
+    assert_eq!(last["event"], "interrupted");
+    assert_eq!(last["ordinal"], 5);
+    assert_eq!(last["route"], "warm");
+    assert_eq!(last["last_phase"], "accepted");
+    assert!(last["request_id"].is_string());
+}
+
+#[test]
+#[ignore = "requires a prepared Python runtime selected by MDRUN_PYTHON"]
 fn packaged_cold_matches_required_warm_native_author() {
     let binding = binding();
     let root = Fixture::new();

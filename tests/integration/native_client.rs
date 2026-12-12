@@ -274,27 +274,37 @@ fn null_stdin_returns_eof_on_demand() {
 
 #[test]
 fn null_output_requires_a_writable_descriptor() {
-    for writable in [false, true] {
+    for (name, writable) in [("stdout", false), ("stderr", false), ("stdout", true)] {
         let fixture = Fixture::new();
         let sink = if writable {
             Stdio::null()
         } else {
             File::open("/dev/null").unwrap().into()
         };
-        let child = fixture.command().stdout(sink).spawn().unwrap();
+        let mut command = fixture.command();
+        if name == "stdout" {
+            command.stdout(sink);
+        } else {
+            command.stderr(sink);
+        }
+        let child = command.spawn().unwrap();
         let (mut host, request, descriptors) = fixture.accept();
         drop(descriptors);
         let id = &request["request_id"];
         worker(&mut host, json!({"kind":"accepted","request_id":id}));
         worker(
             &mut host,
-            json!({"kind":"output","request_id":id,"sequence":0,"stream":"stdout","base64":STANDARD.encode([42; 1024])}),
+            json!({"kind":"output","request_id":id,"sequence":0,"stream":name,"base64":STANDARD.encode([42; 1024])}),
         );
         if writable {
             complete(&mut host, id, 7);
             assert_eq!(finished(child).status.code(), Some(7));
         } else {
             assert_eq!(finished(child).status.code(), Some(125));
+            assert_eq!(
+                read(&mut host),
+                json!({"kind":"fault","request_id":id,"reason":format!("native_{name}_failed")})
+            );
             assert_eq!(host.read(&mut [0]).unwrap(), 0);
         }
     }

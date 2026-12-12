@@ -73,6 +73,9 @@ class Fixture(Application):
                 time.sleep(.005)
         elif command == "ignore":
             request.stdout.write(b"ok")
+        elif command == "delayed":
+            time.sleep(.12)
+            request.stdout.write(b"delayed output")
         elif command == "fail":
             return 17
         elif command == "echo":
@@ -88,6 +91,9 @@ class Fixture(Application):
             request.stdout.write(b"\x02")
         elif command == "large_write":
             request.stdout.write(bytes(range(256)) * 12289)
+        elif command == "throw_after_input":
+            request.stdin.read(1)
+            raise RuntimeError("private callback detail")
         elif command == "throw":
             raise RuntimeError("private callback detail")
         elif command == "bad_status":

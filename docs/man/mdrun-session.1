@@ -4,7 +4,7 @@
 .SH NAME
 mdrun\-session \- Run an author command with one managed application binding
 .SH SYNOPSIS
-\fBmdrun session\fR [\fB\-\-workdir\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fICOMMAND\fR>
+\fBmdrun session\fR [\fB\-\-workdir\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fICOMMAND\fR>
 .SH DESCRIPTION
 Run an author command with one managed application binding
 .SH OPTIONS
@@ -30,6 +30,9 @@ cold
 .TP
 \fB\-\-report\fR \fI<REPORT>\fR
 Write a versioned execution report outside application output
+.TP
+\fB\-\-trace\fR \fI<FILE>\fR
+Stream invocation timings to a new private JSON Lines file
 .TP
 \fB\-\-require\-warm\fR
 Fail before executing calls that would use the cold launcher

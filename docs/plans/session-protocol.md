@@ -82,6 +82,7 @@ Sending `invoke` creates an ambiguous-execution boundary: the worker may execute
 | `release` | Host → worker | None | Client acknowledged and host cleanup obligations permit the worker to finish this reservation |
 | `released` | Worker → host; host → client | None | Worker reservation cleared, then client permitted to return |
 | `fault` | Worker → host | `reason`: stable string | Infrastructure or invalid cleanup; never an ordinary application status; `request_id` is null only for faults outside an active reservation |
+| `fault` | Private native client → host | `reason`: `native_stdin_failed`, `native_stdout_failed` or `native_stderr_failed` | Best-effort notification of a descriptor failure for the active request. The client never waits for delivery or interrupts a partial frame. |
 
 The native client reads stdin only after valid credit and never reads more than credited. An invocation that ignores stdin must complete while its input pipe remains open and unread. Do not start a speculative reader or wait for input EOF at completion. EOF persists within one invocation only. A pending read must remain cancellable without an indefinitely blocked join; changing shared open-file-description flags is not an acceptable shortcut. Completion with outstanding input credit is invalid.
 

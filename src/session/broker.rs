@@ -708,6 +708,7 @@ mod tests {
                 binding: PathBuf::new(),
                 mode: Mode::Cold,
                 report: None,
+                trace: None,
                 require_warm: false,
             };
             let prepared = PreparedSession::from_context(

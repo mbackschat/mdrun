@@ -87,6 +87,9 @@ pub enum Command {
         /// Write a versioned session report outside recorded output.
         #[arg(long, requires = "binding")]
         report: Option<PathBuf>,
+        /// Stream invocation timings to a new private JSON Lines file.
+        #[arg(long, requires = "binding", value_name = "FILE")]
+        trace: Option<PathBuf>,
         /// Reject calls that cannot execute warm.
         #[arg(long, requires = "binding")]
         require_warm: bool,

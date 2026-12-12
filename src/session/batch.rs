@@ -4,6 +4,7 @@ use super::context::{NativeContext, SESSION_ENV};
 use super::custody::{Custody, CustodyConfig, CustodyEvent, SpawnSpec};
 use super::host::{AuthorStdio, PreparedSession, SessionOutcome, run_prepared};
 use super::report::{ReportFile, conflicts};
+use super::trace::TraceFile;
 use super::{Mode, Options as SessionOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -51,6 +52,9 @@ pub struct Options {
     /// Write an aggregate report outside recorded document output.
     #[arg(long)]
     pub report: Option<PathBuf>,
+    /// Stream timings for all documents to a new private JSON Lines file.
+    #[arg(long, value_name = "FILE")]
+    pub trace: Option<PathBuf>,
     /// Reject calls that cannot execute warm.
     #[arg(long)]
     pub require_warm: bool,
@@ -116,6 +120,7 @@ fn session_options(options: &Options) -> SessionOptions {
         binding: options.binding.clone(),
         mode: options.mode,
         report: None,
+        trace: None,
         require_warm: options.require_warm,
     }
 }
@@ -477,6 +482,7 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
     let mut batch_error = None;
     let mut clean = false;
     let mut success = false;
+    let trace = TraceFile::create(options.trace.as_deref(), options.report.as_deref(), None)?;
     if let Some(report) = &report_file {
         report.invalidate_previous()?;
     }
@@ -577,7 +583,12 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
                         workdir,
                         document_deadline,
                     )?
-                    .observe_failure(failed.clone());
+                    .observe_failure(failed.clone())
+                    .with_trace(
+                        trace.as_ref(),
+                        Some(&documents[index].input),
+                        Some(index),
+                    );
                     let scope = broker
                         .register(
                             format!("document-{index}"),
@@ -724,10 +735,16 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
     if let Err(error) = publication {
         diagnostics.push(error);
     }
+    let trace_error = trace.as_ref().and_then(TraceFile::error);
+    if let Some(error) = trace_error {
+        diagnostics.push(error.to_owned());
+    }
     if !diagnostics.is_empty() {
         publish_diagnostics(&executable, &workspace.path, diagnostic_stderr, diagnostics);
     }
-    Ok(i32::from(!success || report_failed))
+    Ok(i32::from(
+        !success || report_failed || trace_error.is_some(),
+    ))
 }
 
 #[cfg(test)]

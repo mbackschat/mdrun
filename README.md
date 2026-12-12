@@ -264,6 +264,8 @@ The [Gradle example](examples/gradle-jvm/README.md) runs one document through a 
 
 Have a folder of demonstrations? `verify-many --jobs 2` checks two independent documents at a time, each with its own warm worker. The demo runner includes this step. See the [batch guide](docs/guides/sessions.md#independent-documents) for scheduling and reports.
 
+If a document is slow, add `--trace calls.jsonl` to a managed run in a source build. Choose a new filename. The [invocation trace](docs/guides/sessions.md#reading-an-invocation-trace) shows worker startup separately from each call and records the last phase reached if a call stalls.
+
 For your own application, the SDK adapter defines which calls can reuse a worker and how to clean up between them. Follow the [integration and ownership contract](docs/guides/sessions.md#context-and-ownership-limits); reuse requires application cooperation.
 
 ## Keep the evidence current

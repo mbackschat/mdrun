@@ -450,6 +450,30 @@ fn outbound(frame: &Frame) -> Result<Outbound, String> {
     Ok(Outbound { bytes, offset: 0 })
 }
 
+fn descriptor_failure(
+    stream: &mut UnixStream,
+    id: &str,
+    sending: &Option<Outbound>,
+    fd: i32,
+) -> String {
+    let reason = match fd {
+        0 => "native_stdin_failed",
+        1 => "native_stdout_failed",
+        2 => "native_stderr_failed",
+        _ => unreachable!(),
+    };
+    // Never splice a fault into a partial frame or wait on a congested peer.
+    if sending.as_ref().is_none_or(|pending| pending.offset == 0)
+        && let Ok(fault) = outbound(&Frame::Fault {
+            request_id: Some(id.to_owned()),
+            reason: reason.to_owned(),
+        })
+    {
+        let _ = stream.write(&fault.bytes);
+    }
+    reason.to_owned()
+}
+
 fn status_frame(
     id: &str,
     code: Option<u8>,
@@ -654,7 +678,7 @@ fn forward(
             return Err("native session host disconnected".to_owned());
         }
         if descriptors[1].revents & (libc::POLLERR | libc::POLLNVAL) != 0 {
-            return Err("native stdin descriptor failed".to_owned());
+            return Err(descriptor_failure(stream, id, &sending, 0));
         }
         if descriptors[1].revents & (libc::POLLIN | libc::POLLHUP) != 0
             && let Input::Reading(limit) = input
@@ -666,7 +690,7 @@ fn forward(
                     io::Error::last_os_error().kind(),
                     io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
                 ) {
-                    return Err("cannot read native stdin".to_owned());
+                    return Err(descriptor_failure(stream, id, &sending, 0));
                 }
             } else {
                 let eof = count == 0;
@@ -685,7 +709,7 @@ fn forward(
             }
         }
         if descriptors[2].revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
-            return Err("native output descriptor failed".to_owned());
+            return Err(descriptor_failure(stream, id, &sending, descriptors[2].fd));
         }
         if descriptors[2].revents & libc::POLLOUT != 0
             && let Some(pending) = &mut output
@@ -705,10 +729,10 @@ fn forward(
                     io::Error::last_os_error().kind(),
                     io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
                 ) {
-                    return Err("cannot deliver native output".to_owned());
+                    return Err(descriptor_failure(stream, id, &sending, pending.fd));
                 }
             } else if written == 0 {
-                return Err("cannot deliver native output".to_owned());
+                return Err(descriptor_failure(stream, id, &sending, pending.fd));
             } else {
                 pending.offset += written as usize;
                 if pending.offset == pending.bytes.len() {
