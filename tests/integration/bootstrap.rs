@@ -382,25 +382,74 @@ fn root_help_recipe_records_literal_output_and_replays_without_edits() {
     assert_eq!(fs::read(fixture.0.join("demo.md")).unwrap(), recorded);
 }
 
+const README: &str = include_str!("../../README.md");
+
+fn readme_fragment(after: &str, fence: &str) -> &'static str {
+    let section = README.split_once(after).expect("missing README example").1;
+    let marker = fence.trim_end_matches(char::is_alphabetic);
+    section
+        .split_once(&format!("{fence}\n"))
+        .expect("missing opening fence")
+        .1
+        .split_once(&format!("\n{marker}\n"))
+        .expect("missing closing fence")
+        .0
+}
+
 #[test]
-fn readme_recipe_and_recording_match_then_expose_changed_output_without_editing_input() {
+fn readme_handwritten_example_exposes_a_missing_match_and_preserves_input() {
     let fixture = Fixture::new();
-    let readme = include_str!("../../README.md");
-    let recording = readme
-        .split_once("## Record your first demonstration\n")
-        .expect("README must retain the first-recording walkthrough")
-        .1
-        .split("\n## ")
-        .next()
-        .unwrap();
-    let recipe = recording
-        .split_once("```sh\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    assert_eq!(recipe.lines().count(), 4);
+    let example = "## Your first executable document";
+    let demo = format!("{}\n", readme_fragment(example, "````markdown"));
+    assert!(demo.contains("```output\n2:ERROR timeout\n3:error retry\n```"));
+    fs::write(fixture.0.join("demo.md"), &demo).unwrap();
+    let verified = fixture.run(&["verify", "demo.md"]);
+    assert!(verified.status.success());
+    assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
+    let inventory = fixture.run(&["list", "demo.md", "--filter", "error"]);
+    assert!(inventory.status.success());
+    assert!(String::from_utf8_lossy(&inventory.stdout).contains("block 2\t"));
+    let preview = fixture.run(&["preview", "demo.md", "2"]);
+    assert!(preview.status.success());
+    assert_eq!(
+        String::from_utf8(preview.stdout).unwrap(),
+        format!("```sh\n{}\n```\n", readme_fragment(example, "```sh"))
+    );
+
+    let changed = demo.replace("grep -in error", "grep -n error");
+    assert_ne!(changed, demo);
+    fs::write(fixture.0.join("demo.md"), &changed).unwrap();
+    let mismatch = fixture.run(&["verify", "demo.md"]);
+    assert_eq!(mismatch.status.code(), Some(1));
+    assert_eq!(
+        mismatch.stdout,
+        format!("{}\n", readme_fragment("mdrun verify demo.md", "```text")).as_bytes()
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
+        changed
+    );
+
+    let updated = fixture.run(&["verify", "demo.md", "--output", "candidate.md"]);
+    assert_eq!(updated.status.code(), Some(1));
+    assert_eq!(updated.stdout, mismatch.stdout);
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
+        changed
+    );
+    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
+    assert_eq!(candidate, changed.replace("2:ERROR timeout\n", ""));
+    assert!(candidate.contains(&format!(
+        "{}\n",
+        readme_fragment("--output candidate.md", "````markdown")
+    )));
+    assert!(fixture.run(&["verify", "candidate.md"]).status.success());
+}
+
+#[test]
+fn readme_recording_captures_both_matches_from_multiline_stdin() {
+    let fixture = Fixture::new();
+    let recipe = readme_fragment("## Record your first demonstration", "```sh");
     std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("mdrun")).unwrap();
     let output = Command::new("/bin/sh")
         .args(["-eu", "-c", recipe])
@@ -414,17 +463,11 @@ fn readme_recipe_and_recording_match_then_expose_changed_output_without_editing_
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stdout, b"hello from mdrun\n");
-    let excerpt = recording
-        .split_once("````markdown\n")
-        .unwrap()
-        .1
-        .split_once("````")
-        .unwrap()
-        .0;
-    let recorded = fs::read_to_string(fixture.0.join("demo.md")).unwrap();
-    let retained = include_str!("../../docs/examples/greeting.md");
-    assert_eq!(excerpt, retained, "README must show the complete recording");
+    assert_eq!(output.stdout, b"2:ERROR timeout\n3:error retry\n");
+    let recorded = fs::read_to_string(fixture.0.join("recorded.md")).unwrap();
+    let retained = include_str!("../../docs/examples/grep.md");
+    let excerpt = readme_fragment("## Record your first demonstration", "````markdown");
+    assert_eq!(format!("{excerpt}\n"), retained);
     let (recorded_title, recorded_rest) = recorded.split_once("\n\n").unwrap();
     let (retained_title, retained_rest) = retained.split_once("\n\n").unwrap();
     assert_eq!(recorded_title, retained_title);
@@ -435,50 +478,6 @@ fn readme_recipe_and_recording_match_then_expose_changed_output_without_editing_
     );
     fs::write(fixture.0.join("retained.md"), retained).unwrap();
     assert!(fixture.run(&["verify", "retained.md"]).status.success());
-
-    let changed = recorded.replace(
-        "printf \"hello from mdrun\\n\"",
-        "printf \"changed greeting\\n\"",
-    );
-    assert_ne!(changed, recorded);
-    fs::write(fixture.0.join("demo.md"), &changed).unwrap();
-    let mismatch = fixture.run(&["verify", "demo.md"]);
-    assert_eq!(mismatch.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&mismatch.stdout).contains("changed greeting"));
-    assert_eq!(
-        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
-        changed
-    );
-    let updated = fixture.run(&["verify", "demo.md", "--output", "candidate.md"]);
-    assert_eq!(updated.status.code(), Some(1));
-    assert_eq!(
-        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
-        changed
-    );
-    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
-    assert!(candidate.contains("```output\nchanged greeting\n```"));
-    assert!(fixture.run(&["verify", "candidate.md"]).status.success());
-
-    let multiline = readme
-        .split_once("```sh\ncat <<'CODE'")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    let output = Command::new("/bin/sh")
-        .args(["-eu", "-c", &format!("cat <<'CODE'{multiline}")])
-        .current_dir(&fixture.0)
-        .env_clear()
-        .env("PATH", format!("{}:/usr/bin:/bin", fixture.0.display()))
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(output.stdout, b"first\nsecond\n");
 }
 
 #[test]

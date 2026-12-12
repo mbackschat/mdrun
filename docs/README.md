@@ -7,7 +7,8 @@ Start with the [README walkthrough](../README.md) to turn a shell command into a
 | Task | Read |
 | --- | --- |
 | Write Markdown by hand, capture output or update a recording | [Document guide](guides/documents.md) |
-| Inspect a complete recorded example | [Greeting](examples/greeting.md) |
+| Try the README's case-insensitive log search | [Recorded grep walkthrough](examples/grep.md) |
+| Inspect the introductory greeting from CLI help | [Recorded greeting](examples/greeting.md) |
 | Find command syntax, exit statuses, paths and environment behavior | [Command reference](guides/reference.md) |
 | Read guides without a network connection | [Offline guides](guides/README.md) |
 
