@@ -237,6 +237,41 @@ fn descriptor(fd: i32, events: i16) -> libc::pollfd {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn allow_null_io(descriptor: &mut libc::pollfd) {
+    use std::os::unix::fs::FileTypeExt;
+
+    // macOS reports POLLNVAL for open /dev/null streams (null_* regressions in
+    // tests/integration/native_client.rs). Let read/write check access mode.
+    if descriptor.revents != libc::POLLNVAL {
+        return;
+    }
+    let mut stat = std::mem::MaybeUninit::uninit();
+    if unsafe { libc::fstat(descriptor.fd, stat.as_mut_ptr()) } != 0 {
+        return;
+    }
+    let stat = unsafe { stat.assume_init() };
+    if stat.st_mode & libc::S_IFMT == libc::S_IFCHR
+        && std::fs::metadata("/dev/null").is_ok_and(|null| {
+            null.file_type().is_char_device() && null.rdev() == stat.st_rdev as u64
+        })
+    {
+        descriptor.revents = descriptor.events;
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn null_io_fallback_preserves_invalid_descriptors_and_other_devices() {
+    let zero = File::open("/dev/zero").unwrap();
+    for fd in [-1, zero.as_raw_fd()] {
+        let mut input = descriptor(fd, libc::POLLIN);
+        input.revents = libc::POLLNVAL;
+        allow_null_io(&mut input);
+        assert_eq!(input.revents, libc::POLLNVAL);
+    }
+}
+
 fn connect(path: &Path, deadline: &Deadline) -> Result<UnixStream, String> {
     let bytes = path.as_os_str().as_bytes();
     let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
@@ -529,6 +564,10 @@ fn forward(
         deadline.poll(&mut descriptors)?;
         if output.is_some() && peer.closed()? {
             return Err("native session host disconnected".to_owned());
+        }
+        #[cfg(target_os = "macos")]
+        for descriptor in &mut descriptors[1..] {
+            allow_null_io(descriptor);
         }
         let socket_events = descriptors[0].revents;
         if socket_events & (libc::POLLERR | libc::POLLNVAL) != 0 {

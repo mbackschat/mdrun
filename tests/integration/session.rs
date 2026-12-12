@@ -633,6 +633,38 @@ fn jvm_shell_equivalence_is_opt_in_and_matches_independent_cold() {
 
 #[test]
 #[ignore = "requires independently prepared JVM fixtures selected by MDRUN_JVM_FIXTURE"]
+fn jvm_null_redirection_preserves_streams_statuses_and_worker_reuse() {
+    let fixture = Fixture::new();
+    jvm_shell_binding(&fixture, true);
+    let script = r#"set -eo pipefail
+tool binary >/dev/null
+tool binary 2>/dev/null
+tool echo </dev/null
+tool ignore >saved
+tool ignore | cat
+tool ignore
+"#;
+    let output = fixture.run(&["--require-warm"], &["/bin/bash", "-c", script]);
+    let report = fixture.report();
+    assert!(output.status.success(), "{report}");
+    assert_eq!(output.stdout, b"\x00\xff\x01\x02okok");
+    assert_eq!(output.stderr, b"\xfe\x00");
+    assert_eq!(fs::read(fixture.0.join("saved")).unwrap(), b"ok");
+    assert_eq!(report["warm_calls"], 6);
+    assert_eq!(report["cold_calls"], 0);
+    assert_eq!(report["worker_starts"], 1);
+    let statuses = report["application_statuses"].as_array().unwrap();
+    assert_eq!(statuses.len(), 6);
+    for status in statuses {
+        assert_eq!(status["exit_code"], 0);
+        assert_eq!(status["signal"], Value::Null);
+    }
+    assert_eq!(report["infrastructure_failure"], Value::Null);
+    assert_eq!(report["cleanup"]["outcome"], "clean");
+}
+
+#[test]
+#[ignore = "requires independently prepared JVM fixtures selected by MDRUN_JVM_FIXTURE"]
 fn jvm_shell_equivalence_verifies_an_unchanged_bash_recording() {
     let fixture = Fixture::new();
     jvm_shell_binding(&fixture, true);

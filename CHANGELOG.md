@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix warm calls on macOS that exited with status 125 when reading from or writing to `/dev/null`. Direct redirection now works for stdin, stdout and stderr.
+
 ## 0.1.0 — 2026-11-16
 
 Initial release.

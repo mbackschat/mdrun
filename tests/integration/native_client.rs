@@ -256,6 +256,51 @@ fn ignores_open_stdin_preserves_native_arguments_and_orders_merged_binary_output
 }
 
 #[test]
+fn null_stdin_returns_eof_on_demand() {
+    let fixture = Fixture::new();
+    let child = fixture.command().spawn().unwrap();
+    let (mut host, request, descriptors) = fixture.accept();
+    drop(descriptors);
+    let id = &request["request_id"];
+    worker(&mut host, json!({"kind":"accepted","request_id":id}));
+    worker(
+        &mut host,
+        json!({"kind":"stdin_read","request_id":id,"max_bytes":1}),
+    );
+    assert_eq!(read(&mut host), json!({"kind":"stdin_eof","request_id":id}));
+    complete(&mut host, id, 0);
+    assert!(finished(child).status.success());
+}
+
+#[test]
+fn null_output_requires_a_writable_descriptor() {
+    for writable in [false, true] {
+        let fixture = Fixture::new();
+        let sink = if writable {
+            Stdio::null()
+        } else {
+            File::open("/dev/null").unwrap().into()
+        };
+        let child = fixture.command().stdout(sink).spawn().unwrap();
+        let (mut host, request, descriptors) = fixture.accept();
+        drop(descriptors);
+        let id = &request["request_id"];
+        worker(&mut host, json!({"kind":"accepted","request_id":id}));
+        worker(
+            &mut host,
+            json!({"kind":"output","request_id":id,"sequence":0,"stream":"stdout","base64":STANDARD.encode([42; 1024])}),
+        );
+        if writable {
+            complete(&mut host, id, 7);
+            assert_eq!(finished(child).status.code(), Some(7));
+        } else {
+            assert_eq!(finished(child).status.code(), Some(125));
+            assert_eq!(host.read(&mut [0]).unwrap(), 0);
+        }
+    }
+}
+
+#[test]
 fn input_credit_streams_beyond_the_frame_limit_and_eof_needs_credit() {
     let fixture = Fixture::new();
     let mut child = fixture.command().stdin(Stdio::piped()).spawn().unwrap();

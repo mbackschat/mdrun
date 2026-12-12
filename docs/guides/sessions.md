@@ -97,9 +97,11 @@ If a call uses a fresh process unexpectedly, inspect `cold_reasons` in its sessi
 
 ## Version 1 reports
 
-Use reports when a script or CI check needs to distinguish matching output, worker reuse and clean completion. They contain execution and cleanup metadata, separate from captured application output, and include no captured application bytes or session credentials. Check `version` before interpreting fields; the version-1 schemas below are frozen for this release candidate.
+Use reports when a script or CI check needs to distinguish matching output, worker reuse and clean completion. They contain execution and cleanup metadata, separate from captured application output, and include no captured application bytes or session credentials. Check `version` before interpreting fields. The version-1 schemas below are frozen.
 
 Check the command result and report freshness together. After preflight succeeds, mdrun invalidates any previous report before managed execution, then publishes complete JSON through a temporary file and rename. Preflight rejection can leave an older report in place, and setup or publication failure can leave no new report. A missing, unreadable or stale report cannot establish success.
+
+Check `outcome` even when every application returned zero. A worker can finish before the client delivers the last bytes to the shell. If that write fails, the session fails too, even if the shell masks the error with `|| true`. The report can contain the application's exit code or omit it, depending on whether the host received the result before detecting the failure.
 
 The single-session report used by `session`, `verify --binding` and each completed batch document has these fields:
 
