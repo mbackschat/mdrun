@@ -124,6 +124,9 @@ pub enum Command {
         /// Case-sensitive literal substring of file, heading, or complete command text.
         #[arg(long, value_name = "TEXT")]
         filter: Option<String>,
+        /// Include a short matching command line or source preview.
+        #[arg(long, requires = "filter")]
+        match_excerpt: bool,
         /// Emit a JSON array instead of readable inventory rows.
         #[arg(long)]
         json: bool,
@@ -149,10 +152,17 @@ pub enum Command {
     },
 
     /// Read a focused guide offline, or list the available topics.
+    #[command(after_long_help = help::GUIDE)]
     Guide {
         /// Workflow or reference topic; omit to list guides.
         #[arg(value_enum)]
         topic: Option<crate::guides::Topic>,
+        /// List this topic's section identifiers and headings.
+        #[arg(long, requires = "topic", conflicts_with = "section")]
+        sections: bool,
+        /// Print a single section of this topic.
+        #[arg(long, requires = "topic", value_name = "ID")]
+        section: Option<String>,
     },
 
     #[command(name = "__custodian", hide = true)]

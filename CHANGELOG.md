@@ -5,6 +5,8 @@
 - Fix warm calls on macOS that exited with status 125 when reading from or writing to `/dev/null`. Direct redirection now works for stdin, stdout and stderr.
 - Identify failed native streams in the session report when the client can deliver the diagnostic.
 - Trace worker startup and individual calls with `--trace FILE` on `session`, bound `verify` and `verify-many`. The version-1 report format is unchanged.
+- List or read offline guide sections with `--sections` and `--section ID`. Repository links in guide output target the binary's release tag.
+- Show the matching source line in filtered inventories with `list --filter TEXT --match-excerpt`.
 - Add runnable JVM examples for development-only Gradle integration and safe handling of parser diagnostics.
 
 ## 0.1.0 — 2026-11-16

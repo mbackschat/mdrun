@@ -4,7 +4,7 @@
 .SH NAME
 mdrun\-list \- List executable blocks without running commands
 .SH SYNOPSIS
-\fBmdrun list\fR [\fB\-\-filter\fR] [\fB\-\-workdir\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
+\fBmdrun list\fR [\fB\-\-filter\fR] [\fB\-\-workdir\fR] [\fB\-\-match\-excerpt\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
 List executable blocks without running commands
 .SH OPTIONS
@@ -14,6 +14,9 @@ Case\-sensitive literal substring of file, heading, or complete command text
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
 Execute code in DIR while resolving document paths from the current directory
+.TP
+\fB\-\-match\-excerpt\fR
+Include a short matching command line or source preview
 .TP
 \fB\-\-json\fR
 Emit a JSON array instead of readable inventory rows
@@ -26,11 +29,13 @@ Documents to inspect, in inventory order
 .SH EXTRA
 Examples:
   mdrun list demo.md
-  mdrun list demo.md another.md \-\-filter greeting \-\-json
+  mdrun list demo.md \-\-filter greeting \-\-match\-excerpt \-\-json
 
 Searches filename, heading and complete command source with a case\-sensitive
 literal substring. Includes unnamed commands and commands without output.
 JSON contains file, block, line, heading, interpreter and summary fields.
+With \-\-match\-excerpt, show a bounded source line for each filtered result.
+JSON adds match_excerpt with line, kind and text, or null for empty source.
 Use a returned block value with preview. Positions change when the file changes.
 No command, variable expansion or worker is started.
 .SH EXIT STATUS

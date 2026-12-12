@@ -79,13 +79,24 @@ Inspect the generated script before executing it.";
 
 pub const LIST: &str = "Examples:
   mdrun list demo.md
-  mdrun list demo.md another.md --filter greeting --json
+  mdrun list demo.md --filter greeting --match-excerpt --json
 
 Searches filename, heading and complete command source with a case-sensitive
 literal substring. Includes unnamed commands and commands without output.
 JSON contains file, block, line, heading, interpreter and summary fields.
+With --match-excerpt, show a bounded source line for each filtered result.
+JSON adds match_excerpt with line, kind and text, or null for empty source.
 Use a returned block value with preview. Positions change when the file changes.
 No command, variable expansion or worker is started.";
+
+pub const GUIDE: &str = "Examples:
+  mdrun guide sessions
+  mdrun guide sessions --sections
+  mdrun guide sessions --section cold-route-reasons
+
+Omit section options to read the complete topic. --sections prints the
+available identifiers and headings. Guides work offline; repository links
+point to the release tag for this mdrun version.";
 
 pub const PREVIEW: &str = "Workflow:
   mdrun list demo.md --json

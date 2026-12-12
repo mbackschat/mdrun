@@ -320,6 +320,8 @@ mdrun list demo.md --filter hello
 mdrun list demo.md --filter hello --json
 ```
 
+For a multiline command, start with one file and a distinctive word. Source builds support `mdrun list demo.md --filter hello --match-excerpt --json` to show the matching line and its number, even when several blocks start the same way.
+
 Use the block number reported by `list` with `preview`. For the hand-written file at the top of this page, it is `0`:
 
 ```sh
@@ -367,10 +369,12 @@ For a cooperative Python application, choose the standard Python 3.12+ SDK wheel
 | Get syntax and examples for one command | `mdrun verify --help` |
 | Read an offline workflow guide | `mdrun guide documents` |
 | Understand warm execution | `mdrun guide sessions` |
+| Find section names in a source build | `mdrun guide sessions --sections` |
+| Look up a cold route in a source build | `mdrun guide sessions --section cold-route-reasons` |
 | Check exit statuses, paths and environment | `mdrun guide reference` |
 | Read the installed manual | `man mdrun` or `man mdrun-verify` (packaged installs) |
 
-Help and guides need no network or application worker. The [online guides](docs/guides/README.md) are the same maintained text embedded in the executable.
+Help and guides need no network or application worker. The executable embeds the [maintained guides](docs/guides/README.md). Source builds expand repository links using the binary's version tag. The new guide options, match excerpts and tracing are [unreleased](CHANGELOG.md#unreleased).
 
 ## Commands at a glance
 

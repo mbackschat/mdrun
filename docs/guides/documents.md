@@ -133,7 +133,15 @@ The first command searches filename, heading and full command text for the case-
 
 Human-readable inventory escapes control characters to keep each entry on one row. Inventory requires UTF-8 filenames, headings, interpreters and commands; invalid text fails without printing a partial inventory. `preview` preserves the selected source bytes and line endings, including bytes that inventory cannot represent, and rejects missing or non-executable blocks. It performs no shell evaluation, variable expansion or stdin consumption.
 
-The second command writes a different kind of result: `rebuild.sh` contains authoring commands that would recreate the document as `rebuilt.md`. `extract` only writes those commands. Inspect the script before running it; running it executes the recorded programs again and captures fresh output.
+When a command spans several lines, its first line may omit the phrase you searched for. Add `--match-excerpt` to see where the filter matched without reading every full block.
+
+```sh
+mdrun list demo.md --filter greeting --match-excerpt --json
+```
+
+With `--filter` and `--match-excerpt` together, JSON adds a `match_excerpt` object with a one-based command source `line`, a `kind` and the excerpt `text`. The kind is `command` for the first source line touched by the first match in the command. If the match is only in the filename or heading, or if the filter is empty, the kind is `preview` and the excerpt shows the first nonblank command line. The object is null when no such source line is available. Excerpts contain up to 160 Unicode characters, with ellipses marking clipped text. Human-readable rows append the excerpt's line number and text when available. Use the same `block` value with `preview` to read the full command.
+
+The earlier `extract` example writes authoring commands to `rebuild.sh` that would recreate the document as `rebuilt.md`. Inspect the script before running it. Running the script executes the recorded programs again and captures fresh output.
 
 ## Paths and automation
 

@@ -4,13 +4,19 @@
 .SH NAME
 mdrun\-guide \- Read a focused guide offline, or list the available topics
 .SH SYNOPSIS
-\fBmdrun guide\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fITOPIC\fR]
+\fBmdrun guide\fR [\fB\-\-sections\fR] [\fB\-\-workdir\fR] [\fB\-\-section\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fITOPIC\fR]
 .SH DESCRIPTION
 Read a focused guide offline, or list the available topics
 .SH OPTIONS
 .TP
+\fB\-\-sections\fR
+List this topic\*(Aqs section identifiers and headings
+.TP
 \fB\-\-workdir\fR \fI<DIR>\fR
 Execute code in DIR while resolving document paths from the current directory
+.TP
+\fB\-\-section\fR \fI<ID>\fR
+Print a single section of this topic
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -29,6 +35,15 @@ sessions: Reuse a qualified application and interpret routing and cleanup
 .IP \(bu 2
 reference: Exit statuses, streams, paths, environment and remote delivery
 .RE
+.SH EXTRA
+Examples:
+  mdrun guide sessions
+  mdrun guide sessions \-\-sections
+  mdrun guide sessions \-\-section cold\-route\-reasons
+
+Omit section options to read the complete topic. \-\-sections prints the
+available identifiers and headings. Guides work offline; repository links
+point to the release tag for this mdrun version.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

@@ -147,21 +147,58 @@ fn help_exposes_document_commands_and_global_options() {
 #[test]
 fn offline_guides_match_the_maintained_sources_without_creating_files() {
     let fixture = Fixture::new();
-    for (topic, expected) in [
-        (None, include_str!("../../docs/guides/README.md")),
+    let release = format!(
+        "{}/blob/v{}",
+        env!("CARGO_PKG_REPOSITORY"),
+        env!("CARGO_PKG_VERSION")
+    );
+    let documents = include_str!("../../docs/guides/documents.md");
+    let sessions = include_str!("../../docs/guides/sessions.md");
+    for (topic, source, links) in [
+        (
+            None,
+            include_str!("../../docs/guides/README.md"),
+            &[
+                ("documents.md", "docs/guides/documents.md"),
+                ("sessions.md", "docs/guides/sessions.md"),
+                ("reference.md", "docs/guides/reference.md"),
+            ][..],
+        ),
         (
             Some("documents"),
-            include_str!("../../docs/guides/documents.md"),
+            documents,
+            &[
+                ("../examples/warm-python.md", "docs/examples/warm-python.md"),
+                ("sessions.md", "docs/guides/sessions.md"),
+            ],
         ),
         (
             Some("sessions"),
-            include_str!("../../docs/guides/sessions.md"),
+            sessions,
+            &[
+                ("../examples/warm-python.md", "docs/examples/warm-python.md"),
+                ("../PLAN.md", "docs/PLAN.md"),
+                ("../../sdk/jvm/README.md", "sdk/jvm/README.md"),
+                ("../../sdk/node/README.md", "sdk/node/README.md"),
+                ("../../sdk/python/README.md", "sdk/python/README.md"),
+                (
+                    "../plans/session-protocol.md",
+                    "docs/plans/session-protocol.md",
+                ),
+                ("../sdk-distribution.md", "docs/sdk-distribution.md"),
+            ],
         ),
         (
             Some("reference"),
             include_str!("../../docs/guides/reference.md"),
+            &[],
         ),
     ] {
+        let expected = links
+            .iter()
+            .fold(source.to_owned(), |body, (path, target)| {
+                body.replace(&format!("]({path}"), &format!("]({release}/{target}"))
+            });
         let mut args = vec!["guide"];
         args.extend(topic);
         let output = fixture.run(&args);
@@ -176,6 +213,119 @@ fn offline_guides_match_the_maintained_sources_without_creating_files() {
     let invalid = fixture.run(&["guide", "unknown-topic"]);
     assert_eq!(invalid.status.code(), Some(2));
     assert!(invalid.stdout.is_empty());
+    assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
+}
+
+#[test]
+fn guide_sections_list_maintained_headings_and_return_fenced_source() {
+    let fixture = Fixture::new();
+    for (topic, beginning, end, index_line) in [
+        (
+            "documents",
+            "## First recording\n",
+            "## Write the Markdown yourself\n",
+            "first-recording\tFirst recording",
+        ),
+        (
+            "sessions",
+            "## Cold route reasons\n",
+            "## Version 1 reports\n",
+            "cold-route-reasons\tCold route reasons",
+        ),
+        (
+            "reference",
+            "## Exit status\n",
+            "## Input and output\n",
+            "exit-status\tExit status",
+        ),
+    ] {
+        let index = fixture.run(&["guide", topic, "--sections"]);
+        assert!(index.status.success(), "{:?}", index.stderr);
+        assert!(index.stderr.is_empty());
+        let index = String::from_utf8(index.stdout).unwrap();
+        assert!(index.lines().any(|line| line == index_line), "{index}");
+        let full = fixture.run(&["guide", topic]);
+        assert!(full.status.success(), "{:?}", full.stderr);
+        let full = String::from_utf8(full.stdout).unwrap();
+        let titles: Vec<_> = full
+            .lines()
+            .filter_map(|line| line.strip_prefix("## "))
+            .collect();
+        let indexed_titles: Vec<_> = index
+            .lines()
+            .map(|line| line.split_once('\t').unwrap().1)
+            .collect();
+        assert_eq!(indexed_titles, titles, "{topic}");
+        let section = fixture.run(&[
+            "guide",
+            topic,
+            "--section",
+            index_line.split_once('\t').unwrap().0,
+        ]);
+        assert!(section.status.success(), "{:?}", section.stderr);
+        assert!(section.stderr.is_empty());
+        let section = String::from_utf8(section.stdout).unwrap();
+        let expected = &full[full.find(beginning).unwrap()..full.find(end).unwrap()];
+        if topic == "sessions" {
+            assert!(section.starts_with(expected));
+            assert!(section[expected.len()..].contains("--section context-and-ownership-limits"));
+        } else {
+            assert_eq!(section, expected);
+        }
+    }
+    let preparation = fixture.run(&["guide", "sessions", "--section", "what-you-prepare"]);
+    assert!(preparation.status.success(), "{:?}", preparation.stderr);
+    let preparation = String::from_utf8(preparation.stdout).unwrap();
+    for target in [
+        "sdk/jvm/README.md",
+        "sdk/node/README.md",
+        "sdk/python/README.md",
+        "docs/sdk-distribution.md",
+        "docs/plans/session-protocol.md#binding-manifest",
+    ] {
+        assert!(
+            preparation.contains(&format!(
+                "{}/blob/v{}/{target}",
+                env!("CARGO_PKG_REPOSITORY"),
+                env!("CARGO_PKG_VERSION")
+            )),
+            "{target}"
+        );
+    }
+    assert!(preparation.contains("\"worker_argv\""));
+    assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
+}
+
+#[test]
+fn guide_sections_report_valid_identifiers_and_reject_invalid_flag_combinations() {
+    let fixture = Fixture::new();
+    let missing = fixture.run(&["guide", "sessions", "--section", "nonexistent"]);
+    assert!(!missing.status.success());
+    assert!(missing.stdout.is_empty());
+    let error = String::from_utf8(missing.stderr).unwrap();
+    for part in [
+        "nonexistent",
+        "what-you-prepare",
+        "cold-route-reasons",
+        "version-1-reports",
+    ] {
+        assert!(error.contains(part), "{error}");
+    }
+    for args in [
+        vec!["guide", "--section", "cold-route-reasons"],
+        vec!["guide", "--sections"],
+        vec![
+            "guide",
+            "sessions",
+            "--sections",
+            "--section",
+            "what-you-prepare",
+        ],
+    ] {
+        let output = fixture.run(&args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty());
+    }
     assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
 }
 

@@ -16,8 +16,12 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
     let remote_url = std::env::var("SHOWBOAT_REMOTE_URL").ok();
     let remote = remote_url.as_deref();
     match action {
-        Action::Guide { topic } => {
-            crate::guides::print(*topic).map_err(|error| error.to_string())?;
+        Action::Guide {
+            topic,
+            sections,
+            section,
+        } => {
+            stdout(crate::guides::render(*topic, *sections, section.as_deref())?.as_bytes())?;
         }
         Action::Init { file: path, title } => {
             if path.exists() {
@@ -255,6 +259,7 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
         Action::List {
             files,
             filter,
+            match_excerpt,
             json,
         } => {
             let mut entries = Vec::new();
@@ -266,9 +271,10 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
                     filename,
                     &read(file)?,
                     filter.as_deref(),
+                    *match_excerpt,
                 )?);
             }
-            stdout(&discovery::render(&entries, *json)?)?;
+            stdout(&discovery::render(&entries, *json, *match_excerpt)?)?;
         }
         Action::Preview { file, block } => {
             let doc = read(file)?;

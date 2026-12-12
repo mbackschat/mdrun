@@ -170,6 +170,112 @@ fn filtering_is_case_sensitive_literal_text_across_file_heading_and_complete_com
 }
 
 #[test]
+fn filtered_excerpt_uses_the_matching_source_line_and_preserves_inventory_fields() {
+    let fixture = Fixture::new();
+    let source = b"# Heading-only\r\n\r\n````sh\r\n\r\nset -e\r\nprintf '\tneedle %s' $(touch expanded)\r\nprintf 'needle again'\r\n````\r\n";
+    fixture.write("file-only.md", source);
+    let ordinary = fixture.inventory(&["list", "file-only.md", "--filter", "needle", "--json"]);
+    assert_eq!(ordinary[0]["summary"], "");
+    assert!(ordinary[0].get("match_excerpt").is_none());
+
+    for (filter, kind, line, text) in [
+        (
+            "needle",
+            "command",
+            6,
+            "printf '\tneedle %s' $(touch expanded)",
+        ),
+        ("set -e\nprintf", "command", 5, "set -e"),
+        ("Heading-only", "preview", 5, "set -e"),
+        ("file-only", "preview", 5, "set -e"),
+        ("", "preview", 5, "set -e"),
+    ] {
+        let reported = fixture.inventory(&[
+            "list",
+            "file-only.md",
+            "--filter",
+            filter,
+            "--match-excerpt",
+            "--json",
+        ]);
+        assert_eq!(reported.as_array().unwrap().len(), 1);
+        let mut entry = reported[0].as_object().unwrap().clone();
+        assert_eq!(
+            entry.remove("match_excerpt").unwrap(),
+            json!({"kind": kind, "line": line, "text": text})
+        );
+        assert_eq!(&entry, ordinary[0].as_object().unwrap());
+    }
+    let plain = fixture.run(&[
+        "list",
+        "file-only.md",
+        "--filter",
+        "needle",
+        "--match-excerpt",
+    ]);
+    assert_success(&plain);
+    let plain = String::from_utf8(plain.stdout).unwrap();
+    assert_eq!(plain.lines().count(), 1);
+    assert!(
+        plain.contains("match line 6\tprintf '\\tneedle %s' $(touch expanded)"),
+        "{plain}"
+    );
+    let preview = fixture.run(&["preview", "file-only.md", "1"]);
+    assert_success(&preview);
+    assert_eq!(&preview.stdout, &source[18..]);
+    assert!(!fixture.0.join("expanded").exists());
+    assert_eq!(fs::read(fixture.0.join("file-only.md")).unwrap(), source);
+}
+
+#[test]
+fn filtered_excerpt_bounds_unicode_after_a_long_prefix_and_handles_empty_code() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "long.md",
+        format!(
+            "## Find me\n\n```sh\nset -e\n{}needle{}\n```\n\n```sh\n```\n",
+            "é".repeat(200),
+            "界".repeat(200)
+        )
+        .as_bytes(),
+    );
+    let reported = fixture.inventory(&[
+        "list",
+        "long.md",
+        "--filter",
+        "needle",
+        "--match-excerpt",
+        "--json",
+    ]);
+    let text = reported[0]["match_excerpt"]["text"].as_str().unwrap();
+    assert_eq!(text.chars().count(), 160);
+    assert!(text.starts_with("…needle") && text.ends_with('…'), "{text}");
+    assert_eq!(reported[0]["match_excerpt"]["line"], 5);
+    assert_eq!(reported[0]["summary"], "set -e");
+
+    let both = fixture.inventory(&[
+        "list",
+        "long.md",
+        "--filter",
+        "Find me",
+        "--match-excerpt",
+        "--json",
+    ]);
+    assert_eq!(both.as_array().unwrap().len(), 2);
+    assert_eq!(
+        both[0]["match_excerpt"],
+        json!({"kind": "preview", "line": 4, "text": "set -e"})
+    );
+    assert_eq!(both[1]["match_excerpt"], Value::Null);
+    assert!(both[1].get("match_excerpt").is_some());
+
+    let invalid = fixture.run(&["list", "long.md", "--match-excerpt"]);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(invalid.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("--filter"));
+}
+
+#[test]
 fn preview_preserves_full_fenced_source_bytes_without_evaluation_or_stdin() {
     let fixture = Fixture::new();
     fixture.write("worker", b"#!/bin/sh\ntouch worker-started\n");

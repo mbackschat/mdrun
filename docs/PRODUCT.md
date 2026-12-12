@@ -15,7 +15,7 @@ Ordinary execution starts a process for each command. A managed session can inst
 | Recreate authoring steps | `extract` emits shell commands that reconstruct a document. |
 | Inspect commands | `list` inventories executable blocks; `preview` returns original fenced source without execution. Their precise contracts are below. |
 | Reuse application startup | Native sessions and the Node, JVM and Python SDKs implement the [version-1 execution contract](plans/session-protocol.md). Application adapters establish eligibility and cleanup. |
-| Read help offline | `guide` embeds maintained task guides; generated man pages and CLI help share the public clap definitions. |
+| Read help offline | `guide TOPIC` prints a full guide. Use `--sections` to list section identifiers or `--section ID` to retrieve one section. Links to repository pages target the binary's release tag. |
 | Deliver recordings remotely | Configured remote delivery uses form/multipart requests. The [reference](guides/reference.md) owns delivery and failure behavior. |
 
 New documents identify mdrun. Editing preserves untouched legacy source and metadata. Working-directory selection, command exit statuses, image alt text and extraction quoting are part of the document contract, detailed below and in the [document guide](guides/documents.md).
@@ -33,6 +33,8 @@ Required commands are `init`, `note`, `exec`, `image`, `pop`, `verify` and `extr
 `list FILE... [--filter TEXT] [--json]` lists replay-recognized executable blocks in file/block order, including existing unnamed Showboat commands and commands without recorded output. It excludes image and output blocks. Entries identify the file, zero-based parsed-block index, one-based opening-fence line, nearest preceding title/ATX heading, interpreter and first command line. The filter is a case-sensitive literal substring across filename, heading and complete command text. Positions locate blocks in the current document and are not persistent IDs. Setext headings are not interpreted.
 
 JSON is an array of objects with `file`, `block`, `line`, `heading`, `interpreter` and `summary`; heading is null when absent. Inventory requires UTF-8 paths, headings, interpreters and command text and reports invalid text without emitting a partial inventory. Plain output escapes control characters so each entry occupies one row. `preview FILE BLOCK` emits the complete original fenced source span, preserving arbitrary bytes and line endings, and rejects missing or non-executable blocks. It uses replay's parser and performs no shell evaluation, variable expansion, stdin consumption or worker startup.
+
+With a filter, `--match-excerpt` adds a [bounded excerpt](guides/documents.md#find-inspect-and-recreate) and one-based source line for a command match or a preview for a metadata match. Only this option adds the `match_excerpt` JSON field.
 
 Selection initially operates on whole documents. Names, tag metadata, interactive pickers and partial block execution are [deferred](DEFERRED.md); discovery does not require rewriting the existing corpus or introducing dependencies between blocks.
 
