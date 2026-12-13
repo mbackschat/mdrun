@@ -20,6 +20,8 @@ permissions:
 
 jobs:
   qualification:
+    # Main and PR builds have separate exact-revision CI. Tags always qualify in this run.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
     uses: ./.github/workflows/qualification.yml
 
   build:
@@ -48,7 +50,7 @@ jobs:
       - name: Require the release tag to match the crate
         if: github.event_name == 'push'
         run: test "$GITHUB_REF_NAME" = "v$(python3 packaging/distribution.py version)"
-      - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy --target ${{ matrix.target }} && rustup default 1.98.1
+      - run: rustup toolchain install 1.98.1 --profile minimal --target ${{ matrix.target }} && rustup default 1.98.1
       - name: Verify and preserve audited toolchain attribution
         run: python3 packaging/toolchain.py generate
       - name: Install the native musl C compiler
@@ -58,10 +60,6 @@ jobs:
           sudo apt-get install --yes --no-install-recommends musl-tools
           musl-gcc --version
           dpkg-query -W musl-tools musl-dev
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - run: python3 -m unittest discover -s packaging -p 'test_*.py'
       - name: Build the macOS release
         if: runner.os == 'macOS'
         run: cargo build --release --locked --target ${{ matrix.target }}
@@ -213,3 +211,32 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes mdrun-*.tar.gz mdrun_sdk-*.whl mdrun*.deb mdrun*.rpm mdrun-build-*.json prepare_sdk.py SHA256SUMS mdrun.rb
         env:
           GH_TOKEN: ${{ github.token }}
+
+  homebrew:
+    needs: [assemble, publish]
+    if: >-
+      !cancelled() && needs.assemble.result == 'success' &&
+      (needs.publish.result == 'success' || (github.event_name != 'push' && needs.publish.result == 'skipped'))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: dist
+      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7 # 2026.11.23.1
+        with:
+          stable: true
+      - name: Audit, install, test and remove the native formula
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--public); fi
+          python3 packaging/verify_homebrew.py dist "${args[@]}"

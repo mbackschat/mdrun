@@ -58,6 +58,8 @@ Before asking the owner to choose, double-check the recommendation against sourc
 
 [Distribution](docs/distribution.md) owns release evidence and platform limits. Each tag must pass its own complete workflow, and public-download and Homebrew checks require actual published assets. Keep general instructions version-neutral. Preserve exact versions in recorded output, pinned examples and historical evidence. Preserve the [open findings](docs/PLAN.md#open-simplification-findings) when reporting readiness.
 
+Match a packaging dry run on `main` to source CI by commit before tagging. Check the [Homebrew jobs](docs/distribution.md#how-maintainers-qualify-these-artifacts) for the candidate and the published release. Run the installation verifier only in disposable prefixes. Keep tap publication separate.
+
 Commit autonomously when a coherent checkpoint passes the checks applicable to its changed behavior. Group related edits into reviewable units rather than committing every small step. Follow the global `F:` exception and honor explicit instructions not to commit.
 
 For recorded user guides, capture actual command output; never invent or hand-edit it. When an example creates or changes Markdown, show both the authoring command and the resulting Markdown fragment in the README, guides and other user documentation. Explain that users may author the Markdown directly; the CLI captures real output as a convenience. After changing commands, fixtures or recorded behavior, verify affected recordings and independent expected-result assertions. Replay agreement alone does not establish correctness.

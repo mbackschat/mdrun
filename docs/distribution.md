@@ -102,7 +102,17 @@ The earlier successful runtime jobs at [`f643259`](https://github.com/mbackschat
 
 Source CI builds the JVM SDK and the cold and warm application jars once per platform with JDK 21. It is configured to run those jars on Temurin 21 and 25, checking the worker protocol, character output, native sessions and bounded streaming. The output checks also compile example adapters with each JDK using `--release 21`. The two [fixture manifests](../tests/runtime/jvm/prepare.py) record distinct runtime identities. Release packaging continues to use JDK 21.
 
-The [release workflow](../.github/workflows/release.yml) calls the same source qualification workflow. Publication depends on its success in that same run; a historical green branch check cannot qualify a new tag. Version tags, relevant pull requests and manual dispatch trigger release builds, but pull requests and manual dispatch only build/test artifacts. Native builds run on each target architecture. Linux packages are installed, smoke-tested and removed inside Debian and Fedora containers.
+The [source workflow](../.github/workflows/qualification.yml) runs the Showboat comparison on the same runner that built each host. Each platform can proceed as soon as its own checks finish. The ordinary Rust suite runs in two disjoint groups. The port, custody and short-budget publication tests run serially away from other tests spawning children. This reduces scheduling contention and the opportunity for a child to inherit a listener between fork and exec. The deadlines and assertions stay in effect.
+
+The [release workflow](../.github/workflows/release.yml) separates source checks from packaging. Native jobs still check dependency policy and attribution before building. They verify the extracted binaries and test installed Linux packages inside Debian and Fedora containers.
+
+| Trigger | Required source qualification | Homebrew input |
+| --- | --- | --- |
+| Relevant pull request or manual dispatch on `main` | Separate CI on the exact revision | Assembled candidate |
+| Manual dispatch on another ref | Source workflow in the same run | Assembled candidate |
+| Version tag | Source workflow in the same run, required before publication | Public download after GitHub publication |
+
+Only a version tag publishes. Confirm both the source CI and packaging results for the same candidate commit before tagging. A previous branch result cannot qualify a tag. A failed post-publication installation check blocks updating the tap. It leaves the GitHub release in place.
 
 ## Candidate artifact sizes
 
@@ -133,7 +143,9 @@ Complete these gates and retain exact-revision evidence for each release. The [0
 5. Review per-target build records against the executable size budget; retain archive/notice sizes separately.
 6. Check that the GitHub author email is `mbackschat@mail.de` before pushing. A version tag is the explicit publication trigger; manual dispatch never publishes.
 
-Exercise the rendered Homebrew formula before tagging: place each checksum-verified candidate archive at the path reported by `brew --cache --formula mbackschat/tap/mdrun`, then run the actual install, `brew test` and removal checks. This checks the formula itself, including its changed-input fixture, while release URLs are still unavailable. After publication, separately verify the public downloads and their identities against the qualified payloads.
+Before tagging, require all three candidate Homebrew jobs to pass. The [Homebrew verifier](../packaging/verify_homebrew.py) checks the rendered formula against the template and checksums, then places the verified native archive in Homebrew’s cache. On a tag it fetches the published archive through Homebrew and compares it with the assembled artifact. Both paths run strict audit, installation, `brew test`, binary hash, linked manual and notice checks, then uninstall and check the links are gone. Verify the remaining public downloads and their identities separately.
+
+To reproduce a single platform check, download the run’s `release-assets` artifact into `dist` in the matching checkout. In a disposable Homebrew installation without mdrun or the tap, run `python3 packaging/verify_homebrew.py dist`. Add `--public` after publication. The command creates a temporary local tap and installs dependencies. Use a disposable runner because Homebrew can retain dependencies and cache entries.
 
 ## Build and package locally
 
@@ -202,8 +214,8 @@ The [Homebrew template](../packaging/homebrew/mdrun.rb) uses prebuilt archives f
 
 1. Copy the generated `mdrun.rb` into `Formula/mdrun.rb` in `mbackschat/homebrew-tap`.
 2. Review its version, URLs and digests.
-3. Run `brew audit --strict mbackschat/tap/mdrun`, `brew install mbackschat/tap/mdrun` and `brew test mbackschat/tap/mdrun` on supported systems.
-4. Publish the tap update only after those checks pass.
+3. Confirm the tag’s public Homebrew checks passed on all supported systems and compare the formula byte for byte with the release asset.
+4. Publish the tap update separately. The verifier never pushes to the tap.
 
 Homebrew can trust individual formulae without trusting the entire tap. On Homebrew 7.0.14, the fully qualified `brew install mbackschat/tap/mdrun` grants trust for that formula, and uninstalling it removes that trust entry unless the whole tap is trusted. For an audit or inspection before installation, use `brew trust --formula mbackschat/tap/mdrun` if Homebrew refuses to load it. Existing trust for another formula in the same tap does not cover mdrun.
 
