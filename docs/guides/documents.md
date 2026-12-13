@@ -2,11 +2,11 @@
 
 Suppose a walkthrough says that a command prints a particular result. You can paste the result into a README, but checking it after every application change means running the command and comparing the output yourself. mdrun does that comparison from the document: keep a command beside its expected output, then run `mdrun verify`.
 
-The document remains ordinary Markdown that you can read, edit and commit alongside your code. Write it by hand, or let `init`, `note` and `exec` capture commands and their real output. These authoring commands are optional; verification supports both approaches. The same workflow fits reproducible demonstrations, coding-agent handoffs and command-line walkthroughs.
+The document remains ordinary Markdown that you can read, edit and commit alongside your code. Write it by hand, or let `init`, `note` and `exec` capture commands and their real output. These authoring commands are optional; verification supports both approaches. To keep a living notebook, save the inputs alongside it. Each shell block starts fresh. Use files for data that must survive between blocks and review your conclusions whenever you refresh the output.
 
 ## First recording
 
-The first example makes a small document you can verify immediately. Its command/output portion looks like this:
+Start in an empty directory. Run the examples that build `demo.md` in order. This page also contains alternative recipes and excerpts, so verify the file you create. The first recording pairs a shell command with its result.
 
 ````markdown
 ```sh
@@ -76,14 +76,14 @@ mdrun invokes the fence's interpreter as `INTERPRETER -c CODE`. Shells and `pyth
 
 ## Check changes without overwriting evidence
 
-After an application change, you may want to see new results while retaining the old document for comparison. Inspect unfamiliar commands with `list` and `preview` before executing them, then ask `verify` to write a separate candidate:
+Suppose you are reviewing a change to the greeting. In `demo.md`, replace `hello` with `welcome` in the first shell command only. Leave its output alone. Inspect unfamiliar commands with `list` and `preview` before executing them. Choose a new filename for the candidate.
 
 ```sh
 mdrun list demo.md
 mdrun verify demo.md --output candidate.md
 ```
 
-`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1; `candidate.md` contains updated captures. Review that file before replacing the original. Selecting `--output demo.md` explicitly permits an in-place update.
+`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1; `candidate.md` contains updated captures. The first output now says `welcome from mdrun`. Check the wording against the requirement before replacing the original. If the inputs changed instead, check the new data and update any conclusions in the prose yourself. Selecting `--output demo.md` explicitly permits an in-place update.
 
 Verification checks recorded output, not application exit statuses, and does not roll back command side effects. Commands without a recorded output block still execute, so success says nothing about their output. Markdown also has representation limits: parsing reconstructs LF line endings, and output without a final newline can fail replay even when the program repeats those bytes. Use this format for textual examples rather than a lossless binary capture.
 
@@ -111,14 +111,16 @@ mdrun copies the image beside the document and points the rendered image at that
 
 ## Find, inspect and recreate
 
+For this search, start with `demo.md` from the [first recording](#first-recording) and append the [multiline command](#write-longer-commands) that prints `second line`.
+
 Before running a long or unfamiliar walkthrough, use `list` to find its executable blocks and `preview` to read one in full. Neither command executes a block or starts an application worker. `list` includes commands with no recorded output and excludes image and output blocks.
 
 ```sh
-mdrun list demo.md --filter greeting --json
+mdrun list demo.md --filter 'second line' --json
 mdrun extract demo.md --filename rebuilt.md > rebuild.sh
 ```
 
-The first command searches filename, heading and full command text for the case-sensitive literal substring `greeting`. For any returned `block` value, `mdrun preview demo.md BLOCK` prints the complete original fenced block without execution. These values are parser positions in the current file, not persistent IDs or executable-only ordinals; edits can change them.
+The first command searches filename, heading and full command text for the case-sensitive literal substring `second line`. For any returned `block` value, `mdrun preview demo.md BLOCK` prints the complete original fenced block without execution. These values are parser positions in the current file, not persistent IDs or executable-only ordinals; edits can change them.
 
 `list --json` returns an array in input-file and block order. Each object has these fields:
 
@@ -133,10 +135,10 @@ The first command searches filename, heading and full command text for the case-
 
 Human-readable inventory escapes control characters to keep each entry on one row. Inventory requires UTF-8 filenames, headings, interpreters and commands; invalid text fails without printing a partial inventory. `preview` preserves the selected source bytes and line endings, including bytes that inventory cannot represent, and rejects missing or non-executable blocks. It performs no shell evaluation, variable expansion or stdin consumption.
 
-When a command spans several lines, its first line may omit the phrase you searched for. Add `--match-excerpt` to see where the filter matched without reading every full block.
+In the multiline example above, a search for `second line` returns the command whose first line prints `first line`. In 0.1.0, use `preview` with the returned block number to see why it matched. The development build adds `--match-excerpt` to display the matching source line directly.
 
 ```sh
-mdrun list demo.md --filter greeting --match-excerpt --json
+mdrun list demo.md --filter 'second line' --match-excerpt --json
 ```
 
 With `--filter` and `--match-excerpt` together, JSON adds a `match_excerpt` object with a one-based command source `line`, a `kind` and the excerpt `text`. The kind is `command` for the first source line touched by the first match in the command. If the match is only in the filename or heading, or if the filter is empty, the kind is `preview` and the excerpt shows the first nonblank command line. The object is null when no such source line is available. Excerpts contain up to 160 Unicode characters, with ellipses marking clipped text. Human-readable rows append the excerpt's line number and text when available. Use the same `block` value with `preview` to read the full command.

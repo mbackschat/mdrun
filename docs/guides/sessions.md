@@ -138,7 +138,7 @@ The aggregate `verify-many` report has its own `version: 1`, `tool`, `outcome`, 
 
 ## Reading an invocation trace
 
-When a walkthrough slows down, use `--trace` to separate worker startup from individual calls. Supply a new filename each time. The trace is an optional JSON Lines diagnostic. Keep using the versioned report and the command's exit status to decide whether verification passed.
+In 0.1.0, use the session report for aggregate timing and route counts. The development build adds per-call tracing. When a walkthrough slows down, use `--trace` to separate worker startup from individual calls. Supply a new filename each time. The trace is an optional JSON Lines diagnostic. Keep using the versioned report and the command's exit status to decide whether verification passed.
 
 ```sh
 mdrun verify demo.md --binding binding.json --report run.json --trace calls.jsonl

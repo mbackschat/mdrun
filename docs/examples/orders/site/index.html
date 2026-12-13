@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickup desk</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 28px; background: #e8eee9; color: #14332d; font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 470px; margin: auto; padding: 28px; background: white; border: 1px solid #c8d6d1; border-radius: 14px }
+  header { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase }
+  h1 { margin: 24px 0 4px; font-size: 34px; letter-spacing: -.04em }
+  #status { color: #046c51; font-weight: 600 }
+  summary { margin-top: 24px; padding-top: 16px; border-top: 1px solid #dfe7e4; cursor: pointer; font-weight: 600 }
+  ul { margin: 14px 0 0; padding-left: 24px }
+  li { padding: 3px 0 }
+</style>
+<main>
+  <header>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 7 12 2 22 7V17L12 22 2 17ZM2 7 12 12 22 7M12 12V22M7 4.5 17 9.5V14"/>
+    </svg>
+    Pickup desk
+  </header>
+  <h1>Loading order…</h1>
+  <div id="status" role="status"></div>
+  <details hidden>
+    <summary>Show packing list</summary>
+    <ul></ul>
+  </details>
+</main>
+<script type="module">
+  const response = await fetch("orders/42.json");
+  const order = await response.json();
+  document.querySelector("h1").textContent = "Order #" + order.id;
+  document.querySelector("#status").textContent = order.status;
+  for (const name of order.items) {
+    const item = document.createElement("li");
+    item.textContent = name;
+    document.querySelector("ul").append(item);
+  }
+  document.querySelector("details").hidden = false;
+</script>
+</html>

@@ -1,20 +1,22 @@
 # Documentation
 
-Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). Use the guides below to record longer demonstrations, reuse an application's startup or integrate a project with mdrun.
+Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). The [example gallery](examples/README.md) lists the tools, inputs and replay commands for each recording. The [offline guide index](guides/README.md) lists the three topics built into mdrun.
+
+The gallery recordings work with [mdrun 0.1.0](../README.md#install-and-get-help). [Unreleased options](../CHANGELOG.md#unreleased) for guide sections, match excerpts and tracing require a development build.
 
 ## Write and check demonstrations
 
 | Task | Read |
 | --- | --- |
 | Write Markdown by hand, capture output or update a recording | [Document guide](guides/documents.md) |
-| Check how LOCmetry separates production code from tests | [Setup](../README.md#try-the-cli-walkthrough) and [recorded walkthrough](examples/locmetry.md) |
-| Refresh an analysis after a payment with SQLite and jq | [Payment notebook](examples/reminders.md) and [sample invoices](examples/invoices.sql) |
-| Search a multiline command before executing it | [mdrun inventory and preview](../README.md#inspect-a-notebook-with-mdrun) |
-| Replay an existing Showboat recording | [LOCmetry comparison guide](../README.md#replay-an-existing-showboat-guide) |
-| Supply a sample log inside a multiline command | [Recorded grep walkthrough](examples/grep.md) |
-| Inspect the introductory greeting from CLI help | [Recorded greeting](examples/greeting.md) |
+| Design a CLI example and review a coding agent’s handoff | [Authoring walkthroughs](guides/authoring.md) and [agent prompts](../README.md#ask-a-coding-agent) |
+| Extend a SQLite and jq analysis and test a threshold | [Living notebooks](guides/living-notebooks.md) |
+| Diagnose a missing row even when the total matches | [SQL investigation](examples/investigation.md) |
+| Inspect a multiline command without running it | [mdrun inventory and preview](../README.md#inspect-a-notebook-with-mdrun) |
+| Check an HTTP response and document a UI interaction | [Order lookup and browser screenshots](examples/orders/README.md) |
+| Capture a failure or check recordings in CI | [Verification guide](guides/verification.md) |
+| Replay an existing Showboat recording and migrate scripts | [LOCmetry case study](guides/showboat-migration.md) |
 | Find command syntax, exit statuses, paths and environment behavior | [Command reference](guides/reference.md) |
-| Read guides without a network connection | [Offline guides](guides/README.md) |
 
 ## Reuse application startup
 
@@ -24,7 +26,7 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 | --- | --- |
 | Compare ordinary mdrun verification with warm Python reuse | [Runnable Python demo](examples/warm-python.md) |
 | Connect an application, run a session or verify documents in parallel | [Session guide](guides/sessions.md) |
-| Locate a slow or interrupted call | [Invocation trace](guides/sessions.md#reading-an-invocation-trace) |
+| Locate a slow or interrupted call (development build) | [Invocation trace](guides/sessions.md#reading-an-invocation-trace) |
 | Keep a Gradle worker out of a CLI distribution | [Gradle example](../examples/gradle-jvm/README.md) |
 | Write a Python worker adapter | [Python SDK](../sdk/python/README.md) |
 | Write a Node worker adapter | [Node SDK](../sdk/node/README.md) |

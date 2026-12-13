@@ -1,7 +1,9 @@
 # How much code ships?
 
-*2026-12-13T11:19:17Z by mdrun 0.1.0*
-<!-- mdrun-id: 4ce7c8d8-500c-4c01-8d27-3e6828a9e12d -->
+*2026-12-13T11:34:56Z by mdrun 0.1.0*
+<!-- mdrun-id: be9b2fac-29b7-426a-ba9e-4b7fd8182a21 -->
+
+Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.
 
 Count all JavaScript in the shop, including tests.
 

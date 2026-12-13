@@ -24,7 +24,7 @@ To try an example, run the individual document named in its instructions. This R
 
 Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on its document format and [adds searchable commands, previews and parallel verification](#what-mdrun-adds-to-showboat). Optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk) let a CLI [reuse its startup work](#why-i-built-mdrun) across a walkthrough.
 
-[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Browse use cases](#what-can-you-do-with-mdrun) · [Try warm execution](#try-it-with-python) · [Browse commands](#command-reference)
+[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Browse use cases](#what-can-you-do-with-mdrun) · [Try warm execution](#try-it-with-python) · [Example gallery](docs/examples/README.md) · [Documentation](docs/README.md)
 
 ## Demonstrate a CLI feature
 
@@ -34,6 +34,8 @@ The [recorded walkthrough](docs/examples/locmetry.md) uses a tiny shop with one 
 
 ````markdown
 # How much code ships?
+
+Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.
 
 Count all JavaScript in the shop, including tests.
 
@@ -91,7 +93,30 @@ mdrun verify tour.md
 
 **A match is quiet.** mdrun runs each `sh` block in a shell, compares its combined standard output and error with the following `output` block and exits with status `0` when both match.
 
-Try changing `--table-purpose production` to `--table-purpose test` in `tour.md`. Verify again. The table still has one file, but the code count changes from one to two. mdrun exits with status `1` and leaves your Markdown untouched.
+Change only `--table-purpose production` to `--table-purpose test` in `tour.md`. Run `mdrun verify tour.md` again. The file count stays at **one**, but the code count changes from **one to two**. mdrun reports the difference, exits with status `1` and leaves the document untouched.
+
+<details>
+<summary>See the actual mismatch for the filtered command</summary>
+
+```text
+block 5:
+  expected:  ─────────────────────────────────────────────────────────────
+ Language    Files  Lines  Code │ Comments  Blanks │ Comment %
+ ───────────────────────────────┼──────────────────┼──────────
+ JavaScript      1      1     1 │        0       0 │      0.0%
+ ───────────────────────────────┼──────────────────┼──────────
+ Total           1      1     1 │        0       0 │      0.0%
+  actual:    ─────────────────────────────────────────────────────────────
+ Language    Files  Lines  Code │ Comments  Blanks │ Comment %
+ ───────────────────────────────┼──────────────────┼──────────
+ JavaScript      1      2     2 │        0       0 │      0.0%
+ ───────────────────────────────┼──────────────────┼──────────
+ Total           1      2     2 │        0       0 │      0.0%
+```
+
+</details>
+
+Restore `production` and verify again. The two files have different lengths precisely so a reviewer can tell which file the option selected.
 
 ## Keep a living notebook
 
@@ -183,12 +208,15 @@ The same difference in output can call for two very different decisions.
 
 For either kind of review, share the exact inputs, tool versions and starting directory. A matching replay establishes that the recorded output was reproduced. Reviewers still need to check correctness, file effects and the origin of the evidence.
 
+Want to ask a follow-up question? [Find customers who owe at least 50](docs/guides/living-notebooks.md), then [investigate how a report can lose a customer while keeping the right total](docs/examples/investigation.md).
+
 ## Record a walkthrough
 
 You can write either document by hand. To capture the commands and results automatically, run this beside the `shop/` directory from the [CLI example](#try-the-cli-walkthrough). Start with a new filename.
 
 ```sh
 mdrun init recorded.md 'How much code ships?'
+mdrun note recorded.md 'Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.'
 mdrun note recorded.md 'Count all JavaScript in the shop, including tests.'
 mdrun exec recorded.md sh 'locmetry shop --no-user-config --tables-only'
 mdrun note recorded.md 'Now show only production code. The test lives in the same folder.'
@@ -204,8 +232,10 @@ mdrun verify recorded.md
 ````markdown
 # How much code ships?
 
-*2026-12-13T11:19:17Z by mdrun 0.1.0*
-<!-- mdrun-id: 4ce7c8d8-500c-4c01-8d27-3e6828a9e12d -->
+*2026-12-13T11:34:56Z by mdrun 0.1.0*
+<!-- mdrun-id: be9b2fac-29b7-426a-ba9e-4b7fd8182a21 -->
+
+Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.
 
 Count all JavaScript in the shop, including tests.
 
@@ -274,6 +304,8 @@ The filter is on the second line. Use the block number from your inventory becau
 
 > Use mdrun to demonstrate the fixed behavior on the smallest input that used to fail. Include a nearby case that already worked. Explain the difference, capture both results and verify the document. State which behavior you checked independently of replay.
 
+[Plan and review an agent’s walkthrough](docs/guides/authoring.md) or [check the recording in CI](docs/guides/verification.md#check-recordings-in-ci).
+
 ## Replay an existing Showboat guide
 
 [LOCmetry](https://github.com/mbackschat/locmetry) measures source code by language and purpose. Its [comparison walkthrough](https://github.com/mbackschat/locmetry/blob/v0.12.0/docs/cli/compare.md) asks a concrete question. If you add one line of TypeScript, where does the increase show up?
@@ -282,26 +314,7 @@ The guide saves a baseline, appends a line to a temporary copy of a sample proje
 
 The original guide was recorded with **Showboat 0.6.1**. You can inspect and replay all seven executable blocks with mdrun, preserving the original Markdown and authoring metadata.
 
-<details>
-<summary>Try the LOCmetry case study</summary>
-
-Download and unpack the [LOCmetry 0.12.0 source archive](https://github.com/mbackschat/locmetry/archive/refs/tags/v0.12.0.zip). From the unpacked project root, use [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your `PATH`, mdrun, Bash, jq and Python 3.
-
-```sh
-mdrun list docs/cli/compare.md --filter=--member
-mdrun preview docs/cli/compare.md 14
-```
-
-The filter finds the option inside a multiline command. Block `14` first loads [LOCmetry's setup script](https://github.com/mbackschat/locmetry/blob/v0.12.0/scripts/cli-demo-env.sh), which gives each example a fresh temporary workspace. Review the [full guide](https://github.com/mbackschat/locmetry/blob/v0.12.0/docs/cli/compare.md) and the script, then point it at your installed executable.
-
-```sh
-export LOCMETRY_BIN="$(command -v locmetry)"
-mdrun verify docs/cli/compare.md
-```
-
-A successful run exits quietly. The guide supplies its own sample data. You don't need a Rust build or a Showboat installation.
-
-</details>
+[Run the LOCmetry comparison and migrate your own Showboat guides](docs/guides/showboat-migration.md).
 
 ## What mdrun adds to Showboat
 
@@ -325,7 +338,11 @@ Use the [CLI walkthrough](#demonstrate-a-cli-feature) to teach a feature, the [n
 
 In [Simon Willison’s form demo](https://github.com/simonw/showboat-demos/blob/main/rodney/README.md#form-interaction), you can see the empty form, the completed fields and the result after submission. His browser tool, Rodney, takes the screenshots. A separate command reads the confirmation text from the page.
 
-Use the same pattern with your browser tool of choice. [Attach the screenshots with `mdrun image`](docs/guides/documents.md#correct-an-entry-or-add-an-image) and record the command that reads the confirmation with `mdrun exec`. A reviewer can spot a clipped message in the picture. **`mdrun verify` checks the recorded text and skips image blocks.** It does not retake or compare screenshots.
+Try it with [a pickup desk](docs/examples/orders/README.md). The [HTTP response](docs/examples/orders/api.md) says order 42 contains a desk lamp and a USB cable. Can the person packing the order see both? The [browser walkthrough](docs/examples/orders/browser.md) opens the list and reads the item names.
+
+![The expanded packing list shows both items for order 42](docs/examples/orders/8f4664c3-2026-12-13.png)
+
+A reviewer can spot clipped text in the picture. **`mdrun verify` checks the recorded text and skips image blocks.** Rodney takes the screenshots and [`mdrun image` attaches them](docs/examples/orders/README.md#attach-a-picture). Refresh the pictures separately when the layout changes.
 
 ### Find a use case
 
@@ -341,9 +358,9 @@ Expand a group for ideas about what to demonstrate and what a reader could check
 | Write a getting-started tutorial | Take a new user from an empty directory to a result they can recognize. |
 | Maintain a collection of feature guides | Give each task a short, independently runnable document. [Search across them](docs/guides/documents.md#find-inspect-and-recreate) when an option changes. |
 | Document an end-to-end workflow | Create an item, inspect it, make a change, validate it and read it back. |
-| Demonstrate error handling | Show the rejected input, the diagnostic and the corrected command. Print the exit status if it matters. |
+| [Demonstrate error handling](docs/guides/verification.md#check-an-exit-status) | Show the rejected input, the diagnostic and the corrected command. Print the exit status if it matters. |
 | Explain interacting options | Change one option at a time, then combine them to show which setting takes precedence. |
-| Teach an API | Create a resource on a test service, retrieve it and select the stable response fields a client needs. |
+| [Teach an API](docs/examples/orders/api.md) | Compare a successful lookup with a missing resource. Show the status and the fields a client needs. |
 | [Demonstrate a graphical application](#show-a-reviewer-what-changed-on-screen) | Pair screenshots of a user action with the text the application displays afterward. |
 | [Illustrate release notes](https://simonwillison.net/2026/feb/17/rodney/) | Link each visible change to a short example readers can try on the release. |
 | [Explain an unfamiliar codebase](https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/) | Follow a request through the code. Extract the relevant source passages so edits show up on replay. |
@@ -367,7 +384,7 @@ Expand a group for ideas about what to demonstrate and what a reader could check
 | [Present a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Keep the query and the numbers beside a chart so readers can check the trend. |
 | [Refresh a recurring analysis](#record-a-payment) | Keep the query fixed, supply the next dataset and explain the differences before accepting them. |
 | Investigate software behavior | Try an empty input, a typical case and a boundary value. Describe the rule that fits the observations. |
-| Diagnose a bug | Record a hypothesis and the smallest experiment that could disprove it. Keep the surprising result. |
+| [Diagnose a bug](docs/examples/investigation.md) | Record a hypothesis and the smallest experiment that could disprove it. Keep the surprising result. |
 | Compare implementations | Run the same examples through both implementations and isolate where their answers diverge. |
 | Evaluate libraries or tools | Try the same real task with each candidate and record the limitations that affect your choice. |
 | Test feasibility | Show a proposed approach working on a small case, then probe its most important constraint. |
@@ -391,7 +408,7 @@ Expand a group for ideas about what to demonstrate and what a reader could check
 | Support a pull request | Give reviewers a short walkthrough of the changed behavior and the inputs to reproduce it. |
 | [Audit accessibility](https://github.com/simonw/showboat-demos/blob/main/datasette-database-page-accessibility-audit/README.md) | Record accessible names, roles and focus behavior alongside screenshots. Flag what still needs human review. |
 | [Share live progress](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | With a [compatible receiver](docs/guides/reference.md#remote-delivery), share approved notes, captures and images as the agent records them. Confirm delivery separately. |
-| Check documentation in CI | Replay maintained guides with known inputs and retain the failing diff for reviewers. |
+| [Check documentation in CI](docs/guides/verification.md#check-recordings-in-ci) | Replay maintained guides with known inputs and retain the failing diff for reviewers. |
 | [Check CLI compatibility](#replay-an-existing-showboat-guide) | Replay an unchanged guide against a replacement CLI and investigate each changed result. |
 | Qualify a release | Run the documented workflows against the packaged executable. Check statuses and file effects separately. |
 | Report a bug | Supply the smallest reproducible input, the observed result and a separate statement of the expected behavior. |
@@ -543,6 +560,8 @@ The build produces `target/release/mdrun`. Put that executable on your `PATH` to
 
 ## Command reference
 
+See the [document guide](docs/guides/documents.md) for examples and the [reference notes](docs/guides/reference.md) for exit codes, paths and environment variables.
+
 | Task | Command | Effect |
 | --- | --- | --- |
 | Start a demonstration | `init FILE TITLE` | Create a document and refuse an existing file |
@@ -562,7 +581,7 @@ Global `--workdir DIR` changes where code executes. Document, image and output p
 
 ## Contribute and follow progress
 
-The standard tests inspect both examples offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`.
+The standard tests inspect the LOCmetry walkthrough and payment notebook offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`.
 
 ```sh
 cargo test --locked

@@ -1,5 +1,7 @@
 # A runnable Python warm session
 
+This page is a tutorial. [Run the demo script](#run-the-demo) to generate and check the executable documents. Avoid `mdrun verify warm-python.md` on this guide itself. It mixes setup commands, alternative recipes and excerpts that belong in separate files.
+
 Ordinary `mdrun verify` can run and check a Python application at every step of a Markdown demonstration. Each direct Python invocation starts a new interpreter and imports the application again. A warm mdrun session keeps the application alive across those calls while still checking fresh results.
 
 This walkthrough compares **mdrun without worker reuse** with **mdrun using a warm worker**. The included word counter is deliberately small: it demonstrates execution and reuse; [performance measurements](../performance.md) cover timing separately.

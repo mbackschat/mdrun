@@ -6,6 +6,8 @@ Version [0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) is publ
 
 ## Implemented behavior
 
+This page describes the source tree. [Changes since 0.1.0](../CHANGELOG.md#unreleased) include guide section selection, versioned links in terminal output, inventory match excerpts and invocation tracing. Use a current source build for those options.
+
 Ordinary execution starts a process for each command. A managed session can instead forward eligible calls to an application worker that remains alive. The host is a standalone Rust executable; invoked commands and workers still need their own interpreters and runtimes.
 
 | Task | Commands and behavior |
