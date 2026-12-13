@@ -4,7 +4,7 @@ GitHub and Homebrew now publish [mdrun 0.2.0](https://github.com/mbackschat/mdru
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
-## Unreleased changes
+## 0.3.0 changes
 
 - [Session diagnostics](guides/sessions.md#reading-an-invocation-trace) distinguish session expiry from a disconnected client using the existing version-1 failure string. Private native fault reporting and optional trace details leave the SDK protocol and report schema intact.
 - [Publishing](guides/sync.md#require-a-named-region) supports named regions, per-page include requirements and offline help. Source CI requires the three published README excerpts.
