@@ -47,9 +47,23 @@ Bob     Paris
 )
 ```
 
-Successful verification is quiet. In both [reports](../../docs/guides/sessions.md#version-1-reports), check that `outcome` is `success`, `infrastructure_failure` is null and `cleanup.outcome` is `clean`. Expect eight cold calls and zero worker starts in `cold.json`, then eight warm calls and one worker start in `warm.json`.
+Successful verification is quiet. Compare `durations_ms.total` for the elapsed time in milliseconds. The [README demo](../../README.md#try-it-with-python) uses jq to display this value as `elapsed_ms` beside the call counts. In both [reports](../../docs/guides/sessions.md#version-1-reports), check that `outcome` is `success`, `infrastructure_failure` is null and `cleanup.outcome` is `clean`. Expect eight cold calls and zero worker starts in `cold.json`, then eight warm calls and one worker start in `warm.json`.
 
 Inside each session mdrun puts a temporary command named `sqlite-utils` first on PATH. It's a symbolic link to mdrun, which forwards calls to the session. The binding points to the virtual environment's original CLI for cold execution or the copied adapter for warm execution. Keep the environment and prepared files in place. The binding identity includes the launch configuration, interpreter, launcher, copied Python sources and installed package records. mdrun trusts that identity throughout the session.
+
+## Time the walkthrough
+
+The setup copies [compare.py](compare.py) into the prepared directory. Keep the same mdrun executable on PATH. From the repository root with `demo` set as above, run the comparison.
+
+```sh
+(cd "$demo/run" && python3 compare.py)
+```
+
+The first column numbers the pairs. The second shows which mode ran first. Each row represents two independent verifications of the same eight queries. A cold verification starts eight Python processes. A warm verification starts one worker and shuts it down after the eighth query. No worker survives into the next row.
+
+The script checks every session’s result, cleanup, routing, worker count and application exit statuses. It reads [`durations_ms.total`](../../docs/guides/sessions.md#version-1-reports) from each successful report and converts milliseconds to seconds. Each time includes mdrun setup, application startup, verification and cleanup. Preparing the database and writing the walkthrough happen beforehand.
+
+The median describes a single replay. The total sums all eight replays in each mode, and the speedup divides the cold total by the warm total. All pairs count, even if a warm run takes longer. These measurements depend on the machine, workload and environment.
 
 ## Check the adapter
 

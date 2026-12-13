@@ -16,6 +16,8 @@ Use the [released CLI](../README.md#install-and-get-help) to replay the gallery 
 | Inspect a multiline command without running it | [mdrun inventory and preview](../README.md#inspect-a-notebook-with-mdrun) |
 | Check an HTTP response and document a UI interaction | [Order lookup and browser screenshots](examples/orders/README.md) |
 | Capture a failure or check recordings in CI | [Verification guide](guides/verification.md) |
+| Replay or regenerate the three terminal demos | [Screenplays and recording instructions](demos/README.md) |
+| Try a real Python CLI with a warm worker | [Eight sqlite-utils queries](../examples/warm-sqlite-utils/README.md) |
 | Replay an existing Showboat recording and migrate scripts | [LOCmetry case study](guides/showboat-migration.md) |
 | Find command syntax, exit statuses, paths and environment behavior | [Command reference](guides/reference.md) |
 

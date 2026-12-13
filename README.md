@@ -14,123 +14,110 @@ Or you’ve answered a question with a few shell commands. Next month the data w
 
 **mdrun records real command output in ordinary Markdown.** You can also write the Markdown by hand. Send the document and its inputs to a reviewer. They can read your explanation, inspect the commands and run `mdrun verify` to see whether they get the same results.
 
+**[What goes to the badge printer?](#demonstrate-a-cli-feature)** Watch mdrun append a query to a handwritten note, Glow display the Markdown and a replay catch email addresses in place of cities.
+
+![mdrun records the selected columns, Glow displays the Markdown, and verification catches email replacing city](docs/demos/badges.gif)
+
 To try an example, run the individual document named in its instructions. This README includes setup commands and sample output for several independent tasks. Running the whole page would also try to execute those snippets.
 
 | Start here | What you’ll see | Tools for this example |
 | --- | --- | --- |
-| [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Does the production filter exclude a test beside the code it tests? | mdrun and LOCmetry |
+| [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Can the badge printer get names and cities without email addresses? | mdrun and sqlite-utils |
 | [Keep a living notebook](#keep-a-living-notebook) | A customer pays. How much is still due, and who needs a reminder? | mdrun, SQLite and jq |
 | [Keep a README up to date](#keep-a-readme-up-to-date) | Does the page still show the reviewed example? | mdrun development build |
 | [Inspect a notebook](#inspect-a-notebook-with-mdrun) | Find and read a command without executing it | mdrun alone |
-| [Already using Showboat?](#already-using-showboat) | Replay an existing guide and see what mdrun adds | mdrun and the tools your guide calls |
+| [Reuse Python startup](#try-it-with-python) | Can eight queries share one Python worker and still check every answer? | mdrun, Python, sqlite-utils and jq |
 
 Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on its document format and [adds searchable commands, previews and parallel verification](#what-mdrun-adds-to-showboat). Optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk) let a CLI [reuse its startup work](#why-i-built-mdrun) across a walkthrough.
 
-[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [More use cases](#more-use-cases) · [Try warm execution](#try-it-with-python) · [Example gallery](docs/examples/README.md) · [Documentation](docs/README.md)
+[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [More use cases](#more-use-cases) · [Try warm execution](#try-it-with-python) · [Example gallery](docs/examples/README.md) · [Demo screenplays](docs/demos/README.md) · [Documentation](docs/README.md)
 
 ## Use cases
 
 ### Demonstrate a CLI feature
 
-[LOCmetry](https://github.com/mbackschat/locmetry) counts source lines by language and purpose. Imagine reviewing its `--table-purpose` option. A test file sits right beside the application code in `src/`. Does selecting `production` still leave the test out?
+An event organizer needs names and cities for conference badges. The registration database also contains private email addresses. Can a reviewer see exactly what the printer will receive?
 
-The [recorded walkthrough](docs/examples/locmetry.md) uses a tiny shop with one line of production code and two lines of tests. Both files are JavaScript. Here is the Markdown you could put in the pull request.
+[Simon Willison’s sqlite-utils](https://sqlite-utils.datasette.io/en/stable/cli.html) is a Python command-line tool for SQLite databases. Its `rows` command displays records, `--table` aligns the columns and each `-c` selects a column. The [walkthrough](docs/examples/badges.md) uses fictional guests. The first call shows all fields so the reviewer can check that the second really excludes email.
 
-<!-- mdrun:include docs/examples/locmetry.md source checksum=bed35b29deec2cd3 -->
+<!-- mdrun:include docs/examples/badges.md source checksum=030a6f80a1409f56 -->
 
 ````markdown
-# How much code ships?
+# What goes to the badge printer?
 
-Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.
+Run the walkthrough with sqlite-utils 4.3 from the directory containing event.db. The guests table contains the two fictional rows below.
 
-Count all JavaScript in the shop, including tests.
+The guest list includes private email addresses.
 
 ```sh
-locmetry shop --no-user-config --tables-only
+sqlite-utils rows event.db guests --table
 ```
 
 ```output
- ──────────────────────────────────────────────────────────────────────────────────
- Language    Files  Lines  Code │ Comments  Blanks │ Prod.  Test  Other │ Test/prod
- ───────────────────────────────┼──────────────────┼────────────────────┼──────────
- JavaScript      2      3     3 │        0       0 │     1     2      0 │      2.00
- ───────────────────────────────┼──────────────────┼────────────────────┼──────────
- Total           2      3     3 │        0       0 │     1     2      0 │      2.00
+name    city    email
+------  ------  -----------------
+Alice   Berlin  alice@example.org
+Bob     Paris   bob@example.org
 ```
 
-Now show only production code. The test lives in the same folder.
+Send only names and cities to the printer.
 
 ```sh
-locmetry shop --no-user-config --tables-only --table-purpose production
+sqlite-utils rows event.db guests -c name -c city --table
 ```
 
 ```output
- ─────────────────────────────────────────────────────────────
- Language    Files  Lines  Code │ Comments  Blanks │ Comment %
- ───────────────────────────────┼──────────────────┼──────────
- JavaScript      1      1     1 │        0       0 │      0.0%
- ───────────────────────────────┼──────────────────┼──────────
- Total           1      1     1 │        0       0 │      0.0%
+name    city
+------  ------
+Alice   Berlin
+Bob     Paris
 ```
 ````
 
 <!-- /mdrun:include -->
 
-Read the **Code** column. The first table counts all three lines and splits them into one production line and two test lines. The second table contains just one line in one file. That’s the distinction the reviewer needed to see.
+Only the second table goes to the printer. The walkthrough itself contains the full sample data, so use made-up addresses in a public review.
 
 #### Try the CLI walkthrough
 
-With [mdrun](#install-and-get-help) and [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your path, create the sample project in an empty directory. `package.json` identifies a JavaScript project. LOCmetry reads the files, so there’s no need to install JavaScript packages or run the test.
+Install [mdrun](#install-and-get-help) and [sqlite-utils](https://sqlite-utils.datasette.io/en/stable/installation.html). In an empty directory, make a CSV file and import it as the `guests` table in a new SQLite database named `event.db`.
 
 ```sh
-mkdir -p shop/src
-printf '{}\n' > shop/package.json
-printf 'export const total = (price, qty) => price * qty;\n' > shop/src/cart.js
-printf 'import { total } from "./cart.js";\ntest("total", () => expect(total(4, 3)).toBe(12));\n' > shop/src/cart.test.js
+printf 'name,city,email\nAlice,Berlin,alice@example.org\nBob,Paris,bob@example.org\n' > guests.csv
+sqlite-utils insert event.db guests guests.csv --csv --silent
 ```
-
-`--no-user-config` ignores personal LOCmetry settings. `--tables-only` keeps dates and local paths out of the recording.
 
 #### Verify the walkthrough
 
-Save [the raw recording](docs/examples/locmetry.md?raw=true) as **`locmetry.md`** beside `shop/`, or copy the Markdown above into that file.
-
-**Verification runs the commands in the document.** Before running an unfamiliar walkthrough, [inspect it with `mdrun list` and `mdrun preview`](docs/guides/verification.md#inspect-before-running). The LOCmetry commands in this walkthrough only read the sample files. Run the walkthrough from the directory containing `locmetry.md`.
+Save [the raw recording](docs/examples/badges.md?raw=true) as **`badges.md`** beside `event.db`, or copy the Markdown above into that file. **Verification executes the commands.** [Inspect unfamiliar documents first](docs/guides/verification.md#inspect-before-running). These two commands only read the sample database.
 
 ```sh
-mdrun verify locmetry.md
+mdrun verify badges.md
 ```
 
-**A match is quiet.** mdrun runs each `sh` block in a shell, compares its combined standard output and error with the following `output` block and exits with status `0` when both match.
+**A match is quiet.** mdrun executes each `sh` block, compares its combined standard output and error with the following `output` block and exits with status `0` when both match.
 
-Change only `--table-purpose production` to `--table-purpose test` in `locmetry.md`. Run `mdrun verify locmetry.md` again. The file count stays at **one**, but the code count changes from **one to two**. mdrun reports the difference, exits with status `1` and leaves the document untouched.
-
-<details>
-<summary>See the actual mismatch for the filtered command</summary>
+Now change `-c city` to `-c email` in your copy of `badges.md`. Leave the recorded output alone and rerun `mdrun verify badges.md`. Both versions return two columns and two guests. The **values** reveal what went wrong.
 
 ```text
 block 5:
-  expected:  ─────────────────────────────────────────────────────────────
- Language    Files  Lines  Code │ Comments  Blanks │ Comment %
- ───────────────────────────────┼──────────────────┼──────────
- JavaScript      1      1     1 │        0       0 │      0.0%
- ───────────────────────────────┼──────────────────┼──────────
- Total           1      1     1 │        0       0 │      0.0%
-  actual:    ─────────────────────────────────────────────────────────────
- Language    Files  Lines  Code │ Comments  Blanks │ Comment %
- ───────────────────────────────┼──────────────────┼──────────
- JavaScript      1      2     2 │        0       0 │      0.0%
- ───────────────────────────────┼──────────────────┼──────────
- Total           1      2     2 │        0       0 │      0.0%
+  expected: name    city
+------  ------
+Alice   Berlin
+Bob     Paris
+  actual:   name    email
+------  -----------------
+Alice   alice@example.org
+Bob     bob@example.org
 ```
 
-</details>
-
-Restore `production` and verify again. The two files have different lengths precisely so a reviewer can tell which file the option selected.
+mdrun exits with status `1` and leaves the document untouched. Restore `-c city` and verify again. [Record this walkthrough yourself](#record-a-walkthrough) or [run a longer version in one Python worker](#try-it-with-python).
 
 ### Keep a living notebook
 
 Alice has two unpaid invoices. Bob has paid. Martin has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
+
+![A payment changes the verified balance from 85 to 55 and removes Martin from the reminder list](docs/demos/reminders.gif)
 
 In the [payment notebook](docs/examples/reminders.md), SQLite reads [four invoices and a query](docs/examples/invoices.sql), groups unpaid invoices by customer and sends the balances to jq as JSON. Here are the two sections of the notebook as Markdown.
 
@@ -242,12 +229,12 @@ Want to ask a follow-up question? [Find customers who owe at least 50](docs/guid
 
 ### Keep a README up to date
 
-The [LOCmetry walkthrough](docs/examples/locmetry.md) belongs in a pull request and on this page. Copy it by hand and the next edit leaves two versions to maintain. Even if the walkthrough passes `mdrun verify`, the README could still show an obsolete option.
+The [badge walkthrough](docs/examples/badges.md) belongs in a pull request and on this page. Copy it by hand and the next edit leaves two versions to maintain. Even if the walkthrough passes `mdrun verify`, the README could still show an obsolete option.
 
 **`sync` requires a [development build](#install-and-get-help).** Put one line where the example belongs in your README. The path starts at the page’s directory.
 
 ```markdown
-<!-- mdrun:include docs/examples/locmetry.md source -->
+<!-- mdrun:include docs/examples/badges.md source -->
 ```
 
 ```sh
@@ -256,7 +243,7 @@ mdrun sync README.md
 
 The result is the [walkthrough shown above](#demonstrate-a-cli-feature), including both tables. The word `source` displays the Markdown in a code block readers can copy. In the local file, mdrun adds a checksum to the opening comment and a closing comment after the excerpt. This page also includes each notebook answer from its own section.
 
-**Two checks catch different mistakes.** Suppose a newer LOCmetry drops `--tables-only`. Replaying the walkthrough with that release reveals the broken command. Replay with the original 0.12.0 can still pass, and the README still matches the recording.
+**Two checks catch different mistakes.** If a new sqlite-utils release changes `--table` formatting, replay with that release flags the difference. The README can still match the old recording exactly.
 
 Once you fix and verify the recording, `mdrun sync README.md --check` shows where the README still has the old example. Review the diff, run `mdrun sync README.md` and check again. Neither sync command runs the examples.
 
@@ -264,44 +251,42 @@ Once you fix and verify the recording, `mdrun sync README.md --check` shows wher
 
 ## Record a walkthrough
 
-You can write either document by hand. To capture the commands and results automatically, run this beside the `shop/` directory from the [CLI example](#try-the-cli-walkthrough). Start with a new filename.
+You can write either document by hand. To capture real results automatically, run these commands beside [the sample database](#try-the-cli-walkthrough). Start with a new filename.
 
 ```sh
-mdrun init recorded.md 'How much code ships?'
-mdrun note recorded.md 'Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.'
-mdrun note recorded.md 'Count all JavaScript in the shop, including tests.'
-mdrun exec recorded.md sh 'locmetry shop --no-user-config --tables-only'
-mdrun note recorded.md 'Now show only production code. The test lives in the same folder.'
-mdrun exec recorded.md sh 'locmetry shop --no-user-config --tables-only --table-purpose production'
+mdrun init recorded.md 'What goes to the badge printer?'
+mdrun note recorded.md 'Run the walkthrough with sqlite-utils 4.3 from the directory containing event.db. The guests table contains the two fictional rows below.'
+mdrun note recorded.md 'The guest list includes private email addresses.'
+mdrun exec recorded.md sh 'sqlite-utils rows event.db guests --table'
+mdrun note recorded.md 'Send only names and cities to the printer.'
+mdrun exec recorded.md sh 'sqlite-utils rows event.db guests -c name -c city --table'
 mdrun verify recorded.md
 ```
 
-`init` creates the document. `note` writes the explanation. `exec` runs the command, prints what it captured and appends the command and result as a pair. Open `recorded.md` to see the [finished walkthrough](docs/examples/locmetry.md).
+`init` creates the document. `note` writes your explanation. `exec` runs the command, prints what it captured and appends the command and result as a pair. Glow is an optional Markdown viewer. Try `glow -p -w 80 recorded.md` or read [the finished walkthrough](docs/examples/badges.md).
 
 <details>
-<summary>See how the generated Markdown starts</summary>
+<summary>See the start of the generated Markdown</summary>
 
 ````markdown
-# How much code ships?
+# What goes to the badge printer?
 
-*2026-12-13T11:34:56Z by mdrun 0.1.0*
-<!-- mdrun-id: be9b2fac-29b7-426a-ba9e-4b7fd8182a21 -->
+*2026-12-13T14:14:46Z by mdrun 0.1.0*
+<!-- mdrun-id: 1c4c3a57-d5e5-437c-b565-e3044d3f4bd5 -->
 
-Use LOCmetry 0.12.0 and run mdrun from the directory containing `shop/`. Put `{}` in `shop/package.json`, one line of JavaScript in `shop/src/cart.js` and two lines of test code in `shop/src/cart.test.js`. LOCmetry reads the files without executing them.
+Run the walkthrough with sqlite-utils 4.3 from the directory containing event.db. The guests table contains the two fictional rows below.
 
-Count all JavaScript in the shop, including tests.
+The guest list includes private email addresses.
 
 ```sh
-locmetry shop --no-user-config --tables-only
+sqlite-utils rows event.db guests --table
 ```
 
 ```output
- ──────────────────────────────────────────────────────────────────────────────────
- Language    Files  Lines  Code │ Comments  Blanks │ Prod.  Test  Other │ Test/prod
- ───────────────────────────────┼──────────────────┼────────────────────┼──────────
- JavaScript      2      3     3 │        0       0 │     1     2      0 │      2.00
- ───────────────────────────────┼──────────────────┼────────────────────┼──────────
- Total           2      3     3 │        0       0 │     1     2      0 │      2.00
+name    city    email
+------  ------  -----------------
+Alice   Berlin  alice@example.org
+Bob     Paris   bob@example.org
 ```
 ````
 
@@ -366,13 +351,7 @@ Start with [one of your own recordings](docs/guides/showboat-migration.md#move-y
 
 ### Replay an existing Showboat guide
 
-[LOCmetry](https://github.com/mbackschat/locmetry) measures source code by language and purpose. Its [comparison walkthrough](https://github.com/mbackschat/locmetry/blob/v0.12.0/docs/cli/compare.md) asks a concrete question. If you add one line of TypeScript, where does the increase show up?
-
-The guide saves a baseline, appends a line to a temporary copy of a sample project and measures it again. `locmetry compare` shows source code rising from **29 to 30 lines** and production code from **20 to 21**. Later, `--member web` narrows the comparison to one part of a workspace.
-
-The original guide was recorded with **Showboat 0.6.1**. You can inspect and replay all seven executable blocks with mdrun, preserving the original Markdown and authoring metadata.
-
-[Run the LOCmetry comparison and migrate your own Showboat guides](docs/guides/showboat-migration.md).
+[Try a published walkthrough with seven executable blocks](docs/guides/showboat-migration.md). It follows a one-line change through a codebase report. The original Showboat recording stays intact.
 
 ### What mdrun adds to Showboat
 
@@ -489,66 +468,29 @@ With ordinary `mdrun verify`, each invocation starts afresh. With a **warm sessi
 
 ### Try it with Python
 
-From the root of an [mdrun checkout](#install-and-get-help), with Python 3.12+ and mdrun installed or built locally, run the [Python demo](docs/examples/warm-python.md). No extra Python packages are needed.
+Return to the [badge printer](#demonstrate-a-cli-feature). Imagine documenting eight ways to select, sort and limit the guest list. Ordinary verification starts Python and imports sqlite-utils eight times. The [runnable example](examples/warm-sqlite-utils/README.md) provides a Python adapter for just those eight commands. It loads the CLI once and reads the database again on every call.
+
+**17.39 seconds cold, 3.10 seconds warm** across eight replays of the same walkthrough on one Mac. That’s 64 queries per mode. Each warm replay starts its own worker. The [recording notes](docs/demos/README.md#screenplay-3--eight-queries-one-worker) explain how the comparison works.
+
+![Each report shows the elapsed milliseconds and worker counts for eight sqlite-utils queries. Eight more pairs show a 5.6× total speedup on this Mac.](docs/demos/warm.gif)
+
+The [setup script](examples/warm-sqlite-utils/prepare.py) prepares a longer `badges.md`, the sample database and `binding.json` in a new directory. The binding tells mdrun how to launch the regular CLI and the worker. From that directory, run the **same Markdown** both ways and use jq to compare the reports.
 
 ```sh
-python3 examples/warm-python/run.py
+mdrun verify badges.md --binding binding.json --mode cold --report cold.json
+mdrun verify badges.md --binding binding.json --require-warm --report warm.json
+jq '{outcome, cold_calls, warm_calls, worker_starts, elapsed_ms: .durations_ms.total}' cold.json warm.json
 ```
 
-The demo supplies [a small word counter](examples/warm-python/application.py). With [ordinary verification](docs/examples/warm-python.md#start-with-mdrun-without-worker-reuse), counting two inputs starts Python twice. The demo uses a temporary command named `wordcount` so mdrun can verify **the same documents** with fresh processes and again with warm workers. Here is the relevant part of the generated `first.md`.
+Compare `elapsed_ms` in the two results. That’s the label jq gives the [session report’s](docs/guides/sessions.md#version-1-reports) `durations_ms.total` field, which includes startup, verification and cleanup. Look for eight cold calls in the first report, then eight warm calls and one worker start in the second. `--require-warm` fails if a call would have to start a fresh process.
 
-````markdown
-```sh
-echo "red green blue" | wordcount
-```
-
-```output
-lines=1 words=3
-```
+Run the supplied [timing comparison](examples/warm-sqlite-utils/README.md#time-the-walkthrough) in that same directory to get your own results. It alternates which mode goes first and measures complete sessions, including startup and cleanup.
 
 ```sh
-echo "red green blue gold silver" | wordcount
+python3 compare.py
 ```
 
-```output
-lines=1 words=5
-```
-````
-
-The runner records a third call in `second.md`. These lines from its checks show how the three calls ran during recording, fresh-process replay and parallel verification, respectively.
-
-```text
-Verified literal output: warm=3 cold=0 workers=1 cleanup=clean
-Verified literal output: warm=0 cold=3 workers=0 cleanup=clean
-Verified literal output: warm=3 cold=0 workers=2 cleanup=clean
-```
-
-One worker records both documents. Cold replay starts Python three times. Parallel verification gives each document its own worker, so the two calls in `first.md` share one. The counts match in all three runs.
-
-The runner deliberately checks whether a cold run could pass as warm. Expect that check to fail, followed by the batch check and a final `Demo passed` message with paths to the files.
-
-<details>
-<summary>Where does wordcount come from, and how is the Markdown recorded?</summary>
-
-The demo's [setup script](examples/warm-python/prepare.py) writes `binding.json`. This file names the command and tells mdrun how to start the ordinary application and its [Python adapter](examples/warm-python/worker.py). For the duration of a session, mdrun adds a temporary directory to the front of the session's `PATH`. The command is a symbolic link.
-
-```text
-<session-directory>/bin/wordcount → /path/to/mdrun
-```
-
-The link starts a short-lived mdrun client. In cold mode the request starts a new Python process. In warm mode the adapter calls `count_stdin` in the running worker with fresh streams. Your terminal's `PATH` stays unchanged.
-
-The runner starts a managed session around [author.sh](examples/warm-python/author.sh). The script receives the mdrun executable path as `$mdrun` and records the blocks shown above.
-
-```sh
-"$mdrun" init first.md 'Fresh inputs in one Python worker'
-"$mdrun" exec first.md sh 'echo "red green blue" | wordcount'
-"$mdrun" exec first.md sh 'echo "red green blue gold silver" | wordcount'
-```
-
-The [complete walkthrough](docs/examples/warm-python.md#run-the-demo) shows how to inspect the generated files and run each check separately.
-
-</details>
+Prefer a demo without third-party Python packages? [Run the word counter](docs/examples/warm-python.md#run-the-demo) with `python3 examples/warm-python/run.py` from the source checkout. It also demonstrates parallel verification across two documents.
 
 ### When does reuse pay off?
 
@@ -560,7 +502,7 @@ In a [synthetic benchmark](docs/performance.md#current-host-comparison), mdrun v
 | Node | 1,852 ms | 358 ms | 5.2× |
 | Python | 1,568 ms | 382 ms | 4.1× |
 
-The benchmark uses a different workload from the word counter. Measure your own walkthrough before investing in an adapter. Reuse helps most when initialization accounts for much of the elapsed time.
+The benchmark uses a different workload from the badge queries and the word counter. Measure your own walkthrough before investing in an adapter. Reuse helps most when initialization accounts for much of the elapsed time.
 
 ## Connect your CLI with an SDK
 
@@ -618,7 +560,7 @@ The build produces `target/release/mdrun`. To use it even with Homebrew’s vers
 | Browse guide sections | `mdrun guide sessions --sections` |
 | Check the excerpts on this page | `mdrun sync README.md --check` from the project root |
 | Read one section | `mdrun guide sessions --section cold-route-reasons` |
-| Show the matching line in a multiline command | `mdrun list docs/cli/compare.md --filter=--member --match-excerpt --json` in the LOCmetry checkout |
+| Show the matching line in a multiline command | `mdrun list docs/examples/reminders.md --filter=.email --match-excerpt --json` in this checkout |
 | Diagnose a slow call | Add [`--trace calls.jsonl`](docs/guides/sessions.md#reading-an-invocation-trace) to a managed run with a new filename |
 
 ## Command reference
@@ -645,7 +587,7 @@ Global `--workdir DIR` changes where code executes. Document, image and output p
 
 ## Contribute and follow progress
 
-The standard tests inspect the LOCmetry walkthrough and payment notebook offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`. [Source CI and weekly checks](docs/guides/verification.md#how-this-project-checks-the-gallery) also exercise the other recordings.
+The standard tests inspect the badge walkthrough and payment notebook offline. To replay them with sqlite-utils 4.3, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`. [Source CI and weekly checks](docs/guides/verification.md#how-this-project-checks-the-gallery) also exercise the other recordings.
 
 ```sh
 cargo test --locked

@@ -4,7 +4,7 @@ Pick a question and open the recording to see the commands and their actual resu
 
 | Question | Recording | What you need |
 | --- | --- | --- |
-| Does the production filter exclude a test beside the code it tests? | [LOCmetry walkthrough](locmetry.md) | [Create the shop](../../README.md#try-the-cli-walkthrough) with LOCmetry 0.12.0. Put the recording beside `shop/` and run `mdrun verify locmetry.md` there. |
+| Which fields go to the badge printer? | [Guest list](badges.md) | [Create the database](../../README.md#try-the-cli-walkthrough) with sqlite-utils 4.3. Put the recording beside `event.db` and run `mdrun verify badges.md`. |
 | Who still needs a reminder? | [Payment notebook](reminders.md) | SQLite with JSON support, jq and the original [invoices](invoices.sql). Run `mdrun --workdir docs/examples verify docs/examples/reminders.md`. |
 | How can a report lose a customer and still get the total right? | [SQL investigation and bar chart](investigation.md) | The same tools and invoices, plus sed. Run `mdrun --workdir docs/examples verify docs/examples/investigation.md`. |
 | Is the order ready? What if it does not exist? | [HTTP responses](orders/api.md) | Python 3 and curl. [Start the local server](orders/README.md#start-the-example-server). |
@@ -22,6 +22,7 @@ Pick a question and open the recording to see the commands and their actual resu
 | Find and inspect a command without installing its tools | [Search a notebook with mdrun alone](../../README.md#inspect-a-notebook-with-mdrun) |
 | Check a published Showboat guide unchanged | [Replay the LOCmetry comparison](../guides/showboat-migration.md) |
 | Keep a README current without replaying the entire page | [Publish the filename example](../guides/sync.md) with a development build |
+| Run eight guest queries in one worker | [Try sqlite-utils with the Python SDK](../../examples/warm-sqlite-utils/README.md) |
 | Compare ordinary verification with Python worker reuse | [Run the Python demo](warm-python.md#run-the-demo) |
 
 Run only the recordings you have reviewed. Tutorials and README files contain independent recipes, setup instructions and fragments. [Choose explicit files for CI](../guides/verification.md#check-recordings-in-ci).

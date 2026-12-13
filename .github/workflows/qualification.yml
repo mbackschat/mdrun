@@ -40,6 +40,17 @@ jobs:
           python3 tests/check_recordings.py --mdrun target/debug/mdrun
           cargo test --locked --test integration bootstrap::readme_notebook_recalculates_both_answers_without_overwriting_the_original -- --ignored --exact | tee "$RUNNER_TEMP/recording-test.log"
           grep -F "test result: ok. 1 passed;" "$RUNNER_TEMP/recording-test.log"
+      - name: Verify the badge export and cold and warm sqlite-utils calls
+        if: matrix.os == 'ubuntu-24.04'
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/badges"
+          source "$RUNNER_TEMP/badges/bin/activate"
+          python -m pip install --only-binary=:all: --require-hashes -r examples/warm-sqlite-utils/requirements.txt
+          cargo test --locked --test integration bootstrap::readme_badges_exclude_email_and_detect_a_changed_column -- --ignored --exact | tee "$RUNNER_TEMP/badge-test.log"
+          grep -F "test result: ok. 1 passed;" "$RUNNER_TEMP/badge-test.log"
+          python examples/warm-sqlite-utils/test.py --mdrun "$PWD/target/debug/mdrun"
       - name: Qualify shared native custody coordination
         timeout-minutes: 1
         run: |

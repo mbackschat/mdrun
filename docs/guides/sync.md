@@ -74,8 +74,8 @@ Run `mdrun sync page.md --check` to confirm that the page is current. For a chan
 
 | Put this line in a page at the project root | Result |
 | --- | --- |
-| `<!-- mdrun:include docs/examples/locmetry.md -->` | Render the walkthrough as ordinary Markdown |
-| `<!-- mdrun:include docs/examples/locmetry.md source -->` | Display its Markdown in a code fence, as in the [CLI example](../../README.md#demonstrate-a-cli-feature) |
+| `<!-- mdrun:include docs/examples/badges.md -->` | Render the walkthrough as ordinary Markdown |
+| `<!-- mdrun:include docs/examples/badges.md source -->` | Display its Markdown in a code fence, as in the [CLI example](../../README.md#demonstrate-a-cli-feature) |
 | `<!-- mdrun:include docs/examples/reminders.md#how-much-is-outstanding source -->` | Display just the [first notebook section](../../README.md#keep-a-living-notebook), including its heading |
 
 A section includes its subheadings and ends just before the next heading at the same or higher level. Use headings written with one to six `#` signs. For the identifier, lowercase ASCII letters, replace spaces with hyphens and discard characters other than ASCII letters, digits and hyphens. The identifier must be unique. For example, “How much is outstanding?” becomes `how-much-is-outstanding`.
@@ -93,7 +93,7 @@ Sources can be ordinary Markdown. Heading levels, link destinations and image pa
 
 Start with one copied example. Keep the verified recording and its inputs. Replace the old copy with an include line, run sync and review the new page. Save the page with both generated comments. A Showboat recording can remain [in its original format](showboat-migration.md).
 
-From the mdrun project root, check the excerpts on the README without installing LOCmetry, SQLite or jq.
+From the mdrun project root, check the excerpts on the README without installing sqlite-utils, SQLite or jq.
 
 ```sh
 mdrun sync README.md --check

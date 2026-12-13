@@ -449,7 +449,7 @@ fn readme_shell(fixture: &Fixture, section: &str, expected_status: i32) -> Outpu
     output
 }
 
-const TOUR: &str = include_str!("../../docs/examples/locmetry.md");
+const TOUR: &str = include_str!("../../docs/examples/badges.md");
 const NOTEBOOK: &str = include_str!("../../docs/examples/reminders.md");
 
 fn readme_fixture() -> Fixture {
@@ -468,7 +468,7 @@ fn readme_examples_show_the_retained_commands_and_captures() {
     assert_eq!(
         published,
         [
-            "docs/examples/locmetry.md source",
+            "docs/examples/badges.md source",
             "docs/examples/reminders.md#how-much-is-outstanding source",
             "docs/examples/reminders.md#who-should-hear-from-us source",
         ]
@@ -517,22 +517,26 @@ fn readme_finds_a_filter_on_the_second_line_without_the_notebook_tools() {
 }
 
 #[test]
-#[ignore = "requires LOCmetry on PATH"]
-fn readme_locmetry_distinguishes_production_from_colocated_tests() {
+#[ignore = "requires sqlite-utils on PATH"]
+fn readme_badges_exclude_email_and_detect_a_changed_column() {
     let fixture = readme_fixture();
     let path = std::env::var_os("PATH").unwrap();
     let binary = std::env::split_paths(&path)
-        .map(|p| p.join("locmetry"))
+        .map(|p| p.join("sqlite-utils"))
         .find(|p| p.is_file())
-        .expect("locmetry on PATH");
-    std::os::unix::fs::symlink(binary.canonicalize().unwrap(), fixture.0.join("locmetry")).unwrap();
+        .expect("sqlite-utils on PATH");
+    std::os::unix::fs::symlink(
+        binary.canonicalize().unwrap(),
+        fixture.0.join("sqlite-utils"),
+    )
+    .unwrap();
     readme_shell(&fixture, "#### Try the CLI walkthrough", 0);
-    let document = fixture.0.join("locmetry.md");
+    let document = fixture.0.join("badges.md");
     fs::write(&document, TOUR).unwrap();
     let section = "#### Verify the walkthrough";
     let verified = readme_shell(&fixture, section, 0);
     assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
-    let changed = TOUR.replace("--table-purpose production", "--table-purpose test");
+    let changed = TOUR.replace("-c city", "-c email");
     fs::write(&document, &changed).unwrap();
     let mismatch = readme_shell(&fixture, section, 1);
     assert_eq!(
@@ -542,14 +546,13 @@ fn readme_locmetry_distinguishes_production_from_colocated_tests() {
     assert_eq!(fs::read_to_string(&document).unwrap(), changed);
     let output = readme_shell(&fixture, "## Record a walkthrough", 0);
     let table = String::from_utf8(output.stdout).unwrap();
-    let counts: Vec<_> = table
-        .lines()
-        .filter(|line| line.trim_start().starts_with("JavaScript"))
-        .map(|line| line.split_whitespace().take(4).collect::<Vec<_>>())
-        .collect();
     assert_eq!(
-        counts,
-        [["JavaScript", "2", "3", "3"], ["JavaScript", "1", "1", "1"]]
+        table,
+        concat!(
+            "name    city    email\n------  ------  -----------------\n",
+            "Alice   Berlin  alice@example.org\nBob     Paris   bob@example.org\n",
+            "name    city\n------  ------\nAlice   Berlin\nBob     Paris\n"
+        )
     );
     let recorded = fs::read_to_string(fixture.0.join("recorded.md")).unwrap();
     // Only the timestamp and identifier are specific to each recording.

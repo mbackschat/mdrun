@@ -6,6 +6,7 @@ Publication, 2026-11-16: the owner's instruction to release superseded the earli
 
 ## Unreleased changes
 
+- The [three terminal demos](demos/README.md) cover the sqlite-utils badge export, the payment notebook and [Python worker reuse](../examples/warm-sqlite-utils/README.md). Preserve executable examples and fixed playback timelines alongside the GIFs. Hosted checks remain pending.
 - [JVM runtime checks](distribution.md#how-maintainers-qualify-these-artifacts) are configured for Java 21 and 25 with one JDK 21 build per platform. Hosted qualification on Java 25 remains pending.
 - General documentation points to the [latest release](https://github.com/mbackschat/mdrun/releases/latest). SDK archive, wheel and document-header tests use the package version. [Pinned consumer examples](sdk-distribution.md) and original recording metadata retain their versions.
 - [Reviewed dependency fixes](dependencies.md#adoption-evidence) replace four yanked versions and update serde_json for two advisories. The [14-day quarantine](security.md#dependency-quarantine) applies to feature releases. Verified fixes can be adopted immediately.

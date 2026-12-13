@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import compare
 from prepare import DEFAULT_MDRUN, HERE, ROOT
 from queries import QUERIES
 
@@ -35,6 +36,43 @@ EXPECTED = [
 
 
 class BadgeDemo(unittest.TestCase):
+    def test_timing_includes_every_run_and_balances_order(self):
+        calls = []
+
+        def replay(mode):
+            calls.append(mode)
+            return 1000 if mode == "cold" else 250
+
+        result = compare.measure(replay)
+        self.assertEqual(calls, ["cold", "warm", "warm", "cold"] * 4)
+        self.assertIn("8.000 s", result)
+        self.assertIn("2.000 s", result)
+        self.assertIn("4.0x", result)
+
+    def test_recorded_reports_show_time_with_the_route_counts(self):
+        cast = ROOT / "docs/demos/warm.cast"
+        outputs = [json.loads(line)[2] for line in cast.read_text().splitlines()[1:]]
+        reports = [json.loads(text) for text in outputs if text.lstrip().startswith("{\r\n")]
+        self.assertEqual(len(reports), 2)
+        for report, counts in zip(reports, [(8, 0, 0), (0, 8, 1)]):
+            self.assertEqual(report["outcome"], "success")
+            self.assertEqual((report["cold_calls"], report["warm_calls"], report["worker_starts"]), counts)
+            self.assertIs(type(report["elapsed_ms"]), int)
+            self.assertGreater(report["elapsed_ms"], 0)
+
+    def test_readme_totals_follow_the_recorded_samples(self):
+        cast = ROOT / "docs/demos/warm.cast"
+        table = json.loads(cast.read_text().splitlines()[-1])[2]
+        pairs = re.findall(r"^ +\d +(?:cold|warm) +(\d+\.\d{3}) s +(\d+\.\d{3}) s", table, re.M)
+        self.assertEqual(len(pairs), 8)
+        cold, warm = (sum(int(t.replace(".", "")) for t in column) / 1000 for column in zip(*pairs))
+        total = next(line for line in table.splitlines() if line.strip().startswith("Total "))
+        self.assertEqual(total.split(), ["Total", f"{cold:.3f}", "s", f"{warm:.3f}", "s"])
+        self.assertIn(f"Total speedup: {cold / warm:.1f}x", table)
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn(f"{cold:.2f} seconds cold, {warm:.2f} seconds warm", readme)
+        self.assertIn(f"{cold / warm:.1f}× total speedup", readme)
+
     def test_only_exact_commands_are_eligible(self):
         self.assertEqual(len(set(QUERIES)), 8)
         with closing(Badges()) as app:

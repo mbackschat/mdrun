@@ -32,6 +32,7 @@ def prepare(output: Path, mdrun: Path) -> None:
         raise ValueError("--output must be a new directory outside the checkout")
     output = output.resolve()
     output.mkdir()
+    shutil.copyfile(HERE / "compare.py", output / "compare.py")
     worker = output / "worker"
     (worker / "mdrun_sdk").mkdir(parents=True)
     shutil.copyfile(ROOT / "sdk/python/mdrun_sdk/__init__.py", worker / "mdrun_sdk/__init__.py")
