@@ -12,6 +12,24 @@ The owner selected public GitHub hosting, MIT licensing, Homebrew and Linux pack
 | Reproduce a package as a maintainer | [Local build and packaging](#build-and-package-locally) |
 | Publish an authorized release | [Release gates](#before-the-first-release), then [publication and Homebrew](#publish-and-update-homebrew) |
 
+## Published 0.2.0 checkpoint
+
+GitHub published [0.2.0](https://github.com/mbackschat/mdrun/releases/tag/v0.2.0) on 2026-12-13 at 16:00:57 UTC from `6d6407143beec8ae0c9a2d837f28f47610fafc38`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49129907867), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49129907865), the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49129907340) and the [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49130698123) passed on their first attempts. The tag qualified the native runtimes, including Java 21 and 25, Showboat comparisons, Linux package installs and SDK consumers before publication.
+
+All 17 public downloads matched GitHub’s SHA-256 digests and all 15 entries in `SHA256SUMS` passed. Each native archive matched its dry-run candidate across all 20 paths, permissions and file contents. All executables fit the 8 MiB budget.
+
+| Target | Executable bytes | Archive bytes | Unpacked file bytes |
+| --- | ---: | ---: | ---: |
+| macOS arm64 | 4,367,664 | 2,597,409 | 22,819,707 |
+| Linux x86_64 | 5,108,656 | 2,840,618 | 23,560,699 |
+| Linux arm64 | 4,460,936 | 2,690,676 | 22,912,979 |
+
+Each archive includes the license (1,073 bytes), crate notices (1,202,401 bytes) and toolchain notices (17,101,360 bytes). The JVM, Node and Python SDK archives are 600,960, 10,159 and 12,590 bytes respectively.
+
+The [published Homebrew formula](https://github.com/mbackschat/homebrew-tap/commit/0501918886c379b9d567eff60a861ffb472e60b1) matches the release formula byte for byte. Both the candidate and the published archives passed strict audit, installation, `brew test`, checks for all three notices and 14 linked manuals, binary hash verification and removal in isolated macOS and Debian 13 arm64 installations. macOS fetched the final archive from its public URL. Debian used the independently verified public archive in Homebrew’s cache after a connection timeout. Linux x86_64 passed formula audit and native package checks. Homebrew installation on x86_64 was not tested.
+
+The published `prepare_sdk.py --download` verified all three SDK archives with Python 3.15. Each SDK and the downloaded Python wheel passed cold and required-warm checks through the published host. The 13,705-byte wheel has SHA-256 `4587d87dff1814796bef1ad005c7430ff9df6d45b3a5ab42cc09a15a97dd1a35`. Direct GitHub wheel installation with `uv` 0.13.6 and 0.13.12 timed out on the test host. The verified local wheel installed with `uv` 0.13.12.
+
 ## Published 0.1.0 checkpoint
 
 GitHub published [0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) on 2026-11-16 at 21:21:07 UTC from `dc2e730cf406fcbb168892ac9a17d41082720ee3`, with seventeen public assets. The [tag workflow 43955233548](https://github.com/mbackschat/mdrun/actions/runs/43955233548) passes on attempt 2: all three native runtime, Showboat differential and native-build jobs, Linux package installation/removal, SDK archive/wheel consumption, assembly and publication complete successfully. The first attempt could not allocate the macOS build runner; the exact-revision runtime and differential checks passed. Separate [source CI 43955204636](https://github.com/mbackschat/mdrun/actions/runs/43955204636) passes on attempt 2 after an initial Maven HTTP 429 download failure, and [CodeQL 43955204572](https://github.com/mbackschat/mdrun/actions/runs/43955204572) passes for the same revision.
