@@ -7,10 +7,12 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
 
 
 def load(name, path):
@@ -26,24 +28,24 @@ wheel_consumer = load("wheel_consumer", ROOT / "packaging/qualify_python_wheel.p
 
 class PythonWheelConsumptionTests(unittest.TestCase):
     def test_requirement_pins_exact_release_url_version_and_sha256_without_an_index(self):
-        requirement = wheel_consumer.requirement("0.1.0", "a" * 64)
-        self.assertEqual(requirement, "mdrun-sdk @ https://github.com/mbackschat/mdrun/releases/download/v0.1.0/"
-                         "mdrun_sdk-0.1.0-py3-none-any.whl --hash=sha256:" + "a" * 64 + "\n")
+        requirement = wheel_consumer.requirement(VERSION, "a" * 64)
+        self.assertEqual(requirement, f"mdrun-sdk @ https://github.com/mbackschat/mdrun/releases/download/v{VERSION}/"
+                         f"mdrun_sdk-{VERSION}-py3-none-any.whl --hash=sha256:" + "a" * 64 + "\n")
         with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "mdrun_sdk-0.1.0-py3-none-any.whl"
-            self.assertEqual(wheel_consumer.requirement("0.1.0", "b" * 64, wheel=path),
+            path = Path(temporary) / f"mdrun_sdk-{VERSION}-py3-none-any.whl"
+            self.assertEqual(wheel_consumer.requirement(VERSION, "b" * 64, wheel=path),
                              "mdrun-sdk @ " + path.as_uri() + " --hash=sha256:" + "b" * 64 + "\n")
-        for version, digest in (("../escape", "a" * 64), ("0.1.0", "wrong"), ("0.1.0", "A" * 64)):
+        for version, digest in (("../escape", "a" * 64), (VERSION, "wrong"), (VERSION, "A" * 64)):
             with self.subTest(version=version, digest=digest), self.assertRaises(ValueError):
                 wheel_consumer.requirement(version, digest)
 
     def test_installation_uses_uv_pip_hash_checking_in_an_explicit_isolated_venv(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            wheel = root / "mdrun_sdk-0.1.0-py3-none-any.whl"
+            wheel = root / f"mdrun_sdk-{VERSION}-py3-none-any.whl"
             wheel.write_bytes(b"opaque wheel bytes")
             with mock.patch.object(wheel_consumer.shared, "run", return_value=b"") as run:
-                wheel_consumer.install("0.1.0", "a" * 64, "/python", "/uv", root / "app", wheel=wheel)
+                wheel_consumer.install(VERSION, "a" * 64, "/python", "/uv", root / "app", wheel=wheel)
             commands = [call.args[0] for call in run.call_args_list]
             self.assertEqual(commands[0][:2], ["/uv", "venv"])
             self.assertIn("--no-python-downloads", commands[0])
@@ -60,13 +62,13 @@ class PythonWheelConsumptionTests(unittest.TestCase):
             root = Path(temporary)
             wheel = sdk.wheel(ROOT, root / "dist")
             digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
-            interpreter = wheel_consumer.install("0.1.0", digest, sys.executable, os.environ["MDRUN_UV"],
+            interpreter = wheel_consumer.install(VERSION, digest, sys.executable, os.environ["MDRUN_UV"],
                                                  root / "accepted", wheel=wheel)
             observed = subprocess.check_output([str(interpreter), "-I", "-c",
                 "import mdrun_sdk; from importlib.metadata import version; print(version('mdrun-sdk'))"], cwd=root)
-            self.assertEqual(observed, b"0.1.0\n")
+            self.assertEqual(observed, f"{VERSION}\n".encode())
             with self.assertRaises(subprocess.CalledProcessError):
-                wheel_consumer.install("0.1.0", "0" * 64, sys.executable, os.environ["MDRUN_UV"],
+                wheel_consumer.install(VERSION, "0" * 64, sys.executable, os.environ["MDRUN_UV"],
                                        root / "refused", wheel=wheel)
             observed = subprocess.check_output([str(root / "refused/.venv/bin/python"), "-I", "-c",
                 "from importlib.util import find_spec; print(find_spec('mdrun_sdk'))"], cwd=root)
@@ -79,7 +81,7 @@ class PythonWheelConsumptionTests(unittest.TestCase):
             wheel = sdk.wheel(ROOT, root / "dist")
             payload = wheel.read_bytes()
             digest = hashlib.sha256(payload).hexdigest()
-            expected_path = "/mbackschat/mdrun/releases/download/v0.1.0/" + wheel.name
+            expected_path = f"/mbackschat/mdrun/releases/download/v{VERSION}/" + wheel.name
             observed = []
 
             class ReleaseAsset(BaseHTTPRequestHandler):
@@ -109,13 +111,13 @@ class PythonWheelConsumptionTests(unittest.TestCase):
             try:
                 origin = f"http://127.0.0.1:{server.server_port}/mbackschat/mdrun/releases/download"
                 with mock.patch.object(wheel_consumer, "RELEASE_ROOT", origin):
-                    interpreter = wheel_consumer.install("0.1.0", digest, sys.executable, os.environ["MDRUN_UV"],
+                    interpreter = wheel_consumer.install(VERSION, digest, sys.executable, os.environ["MDRUN_UV"],
                                                          root / "accepted-url")
                     version = subprocess.check_output([str(interpreter), "-I", "-c",
                         "import mdrun_sdk; from importlib.metadata import version; print(version('mdrun-sdk'))"], cwd=root)
-                    self.assertEqual(version, b"0.1.0\n")
+                    self.assertEqual(version, f"{VERSION}\n".encode())
                     with self.assertRaises(subprocess.CalledProcessError):
-                        wheel_consumer.install("0.1.0", "0" * 64, sys.executable, os.environ["MDRUN_UV"],
+                        wheel_consumer.install(VERSION, "0" * 64, sys.executable, os.environ["MDRUN_UV"],
                                                root / "refused-url")
                 self.assertGreaterEqual(len(observed), 2)
                 self.assertEqual(set(observed), {expected_path})

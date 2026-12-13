@@ -101,7 +101,11 @@ fn author_capture_verify_extract_and_pop_preserve_the_document_contract() {
     assert!(fixture.run(&["init", "demo.md", "Demo"]).status.success());
     let header = fixture.read("demo.md");
     assert!(header.starts_with(b"# Demo\n\n*"));
-    assert!(String::from_utf8_lossy(&header).contains(" by mdrun 0.1.0*\n<!-- mdrun-id: "));
+    assert!(String::from_utf8_lossy(&header).contains(concat!(
+        " by mdrun ",
+        env!("CARGO_PKG_VERSION"),
+        "*\n<!-- mdrun-id: "
+    )));
     assert!(
         fixture
             .run(&["note", "demo.md", "A note with 'quotes'"])
