@@ -7,6 +7,7 @@ The [first release checkpoint](distribution.md#published-010-checkpoint) retains
 ## Unreleased
 
 - [Read-only inventory](guides/sync.md#inspect-related-pages) shows include locations, selectors and freshness. Related pages can be checked together and validation reports independent failures in one pass.
+- [JVM shutdown](../sdk/jvm/README.md#shutdown-and-limits) gives the first stopping thread ownership of fault delivery and channel closure. The diagnosis reproduces a possible cause of the earlier EOF without establishing the original thread schedule.
 - [Publishing](guides/sync.md#require-a-named-region) allows independent named regions in files with other includes. Read-only checks show compact differences within each stale excerpt. The [inclusion contract](plans/living-documentation.md#inclusion-contract) retains the restrictions on nested includes.
 
 ## 0.3.0 changes

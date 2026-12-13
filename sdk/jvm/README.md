@@ -115,6 +115,8 @@ After `invoke` returns, the SDK closes the request to new positive-length I/O, f
 
 ## Shutdown and limits
 
+The first thread to stop the worker owns channel closure. On failure it tries to send the fault before closing the channels. Delivery remains best effort because a blocked writer or a lost connection must not prevent shutdown.
+
 An idle host shutdown allows `Worker.run` to return after application close and SDK thread shutdown. Control loss, active shutdown and protocol or callback faults stop admission, break blocked SDK I/O and interrupt the execution thread when the fault arrives from another thread. The SDK temporarily installs a default uncaught-exception handler while serving and restores the prior handler afterward. Do not catch bootstrap failure and continue serving, force successful exit or attempt a second worker lifetime.
 
 The native host owns process custody and termination deadlines. SDK interruption cannot stop application code that ignores interrupts or blocks indefinitely; worker shutdown waits for application callbacks and close, while the host independently enforces its deadline. Reset is an explicit application attestation. The SDK does not discover or restore arbitrary static state, thread locals, executors, threads, children, native handles or shutdown hooks, and detached work that never touches SDK streams can escape its stream guards. Application checks and host custody must cover those limits; this SDK makes no general Java cleanup guarantee.

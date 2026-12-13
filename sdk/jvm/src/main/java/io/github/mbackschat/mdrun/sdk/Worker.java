@@ -245,7 +245,8 @@ public final class Worker {
                 if (!isStopped()) {
                     stop("worker_failed");
                 }
-                closeChannels();
+                // stop() wakes this thread before it sends a fault. Only the first
+                // stopper may close the channels, or the peer can see EOF first.
                 if (launched) {
                     await(executionExited);
                     join(dataThread);
@@ -566,11 +567,14 @@ public final class Worker {
                 lock.notifyAll();
             }
             if (first) {
-                if (reason != null && data != null) {
-                    data.abort(frame("kind", "fault", "request_id", active == null ? null : active.id,
-                            "reason", reason));
+                try {
+                    if (reason != null && data != null) {
+                        data.trySendFault(frame("kind", "fault", "request_id", active == null ? null : active.id,
+                                "reason", reason));
+                    }
+                } finally {
+                    closeChannels();
                 }
-                closeChannels();
             }
             if (reason != null && Thread.currentThread() != executionThread) {
                 executionThread.interrupt();
@@ -834,7 +838,7 @@ public final class Worker {
             }
         }
 
-        void abort(Map<String, Object> message) {
+        void trySendFault(Map<String, Object> message) {
             if (writeLock.tryLock()) {
                 try {
                     ByteBuffer bytes = encode(message);
@@ -847,7 +851,6 @@ public final class Worker {
                     writeLock.unlock();
                 }
             }
-            close();
         }
 
         void close() {

@@ -374,6 +374,12 @@ class JvmProtocol(unittest.TestCase):
             host.release()
             self.assertEqual(host.shutdown(), 0)
 
+    def test_invalid_control_delivers_fault_before_close(self):
+        with self.host() as host:
+            send(host.control, {"kind": "unknown"})
+            self.assertEqual(receive(host.data), {"kind": "fault", "request_id": None, "reason": "invalid_control"})
+            self.assertEqual(host.process.wait(timeout=3), 70)
+
     def test_malformed_frames_fail_before_application_admission(self):
         frames = {
             "duplicate_key": b'{"kind":"classify","kind":"classify","request_id":"one","argv":[]}',

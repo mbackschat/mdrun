@@ -3,6 +3,7 @@
 ## Unreleased
 
 - [List active includes](docs/guides/sync.md#inspect-related-pages) with `sync --list` and check related pages together. See independent errors in one pass, including the selectors found when an include is missing or duplicated.
+- Fix a JVM worker shutdown race that could close the connection before sending a protocol fault.
 - [Share a named region](docs/guides/sync.md#require-a-named-region) from a page that includes other walkthroughs. The region must stay clear of their directives and generated copies.
 - Review compact diffs from `sync --check`. The help now states that `--require-include` requires `--check`.
 
