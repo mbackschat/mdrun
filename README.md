@@ -6,13 +6,15 @@
 [![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)](Cargo.toml)
 [![GitHub release](https://img.shields.io/github/v/release/mbackschat/mdrun)](https://github.com/mbackschat/mdrun/releases)
 
-**Demonstrate a CLI feature. Keep a living notebook.**
+**Show what you built. Document how it works. Keep a living notebook.**
 
 Your coding agent has added a command-line option. The tests pass. Before you merge, you want to see the same input with and without the option. Ask for a walkthrough you can read in the pull request and run again after the next release.
 
 Or you’ve answered a question with a few shell commands. Next month the data will change. Keep the question, the commands, the answers and your interpretation together in a Markdown notebook. Rerun it to see which conclusions need another look.
 
-**mdrun records real command output in ordinary Markdown.** You can also write the Markdown by hand. `mdrun verify` runs the commands again and shows where the results changed.
+**mdrun records real command output in ordinary Markdown.** You can also write the Markdown by hand. Send the document and its inputs to a reviewer. They can read your explanation, inspect the commands and run `mdrun verify` to see whether they get the same results.
+
+To try an example, run the individual document named in its instructions. This README includes setup commands and sample output for several independent tasks. Running the whole page would also try to execute those snippets.
 
 | Start here | What you’ll see | Tools for this example |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ Or you’ve answered a question with a few shell commands. Next month the data w
 
 Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on its document format and [adds searchable commands, previews and parallel verification](#what-mdrun-adds-to-showboat). Optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk) let a CLI [reuse its startup work](#why-i-built-mdrun) across a walkthrough.
 
-[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Try warm execution](#try-it-with-python) · [Browse commands](#command-reference)
+[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Browse use cases](#what-can-you-do-with-mdrun) · [Try warm execution](#try-it-with-python) · [Browse commands](#command-reference)
 
 ## Demonstrate a CLI feature
 
@@ -95,7 +97,20 @@ Try changing `--table-purpose production` to `--table-purpose test` in `tour.md`
 
 Ari has two unpaid invoices. Bea has paid. Cam has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
 
-The [payment notebook](docs/examples/reminders.md) reads [four example invoices and a query](docs/examples/invoices.sql) from `invoices.sql`. SQLite groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up to **85**. The next command takes one address per customer and uses `-r` to print plain text.
+The [payment notebook](docs/examples/reminders.md) reads [four example invoices and a query](docs/examples/invoices.sql) from `invoices.sql`. SQLite groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up.
+
+````markdown
+```sh
+sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
+  jq 'map(.due) | add'
+```
+
+```output
+85
+```
+````
+
+Ari owes 40 + 15 and Cam owes 30. That accounts for all **85**. Now use the same query to get one address per customer. The `-r` option prints plain text.
 
 ````markdown
 ```sh
@@ -147,7 +162,26 @@ ari@example.org
 ```
 ````
 
-**Read the explanation again.** The notebook still says Cam owes 30. mdrun refreshes captured output and preserves your prose. Check that Ari’s 40 and 15 account for the new total, revise the explanation and verify the candidate before adopting it. See the [update workflow](docs/guides/documents.md#check-changes-without-overwriting-evidence).
+### Review the evidence
+
+Before editing the candidate, run it against the updated invoices.
+
+```sh
+mdrun verify candidate.md
+```
+
+**Verification passes, but the explanation still says Cam owes 30.** mdrun refreshed the captured output and preserved the prose. Check the [input rows](docs/examples/invoices.sql) in your copy. Only Ari’s 40 and 15 remain unpaid, so 55 and a single address are correct. Update the explanation before [adopting the new notebook](docs/guides/documents.md#check-changes-without-overwriting-evidence).
+
+The same difference in output can call for two very different decisions.
+
+| Question | Executable documentation | Living notebook |
+| --- | --- | --- |
+| What changed? | A CLI, an option or its documented behavior | The input data or your understanding of it |
+| What should stay stable? | The behavior promised to users | The method used to answer the question |
+| What might a mismatch mean? | A regression or an outdated example | A new finding or an unexpected change in the data |
+| What do you do next? | Check the requirement before fixing the code or updating the guide. | Check the inputs, explain the new result and revise the conclusion. |
+
+For either kind of review, share the exact inputs, tool versions and starting directory. A matching replay establishes that the recorded output was reproduced. Reviewers still need to check correctness, file effects and the origin of the evidence.
 
 ## Record a walkthrough
 
@@ -271,7 +305,7 @@ A successful run exits quietly. The guide supplies its own sample data. You don'
 
 ## What mdrun adds to Showboat
 
-Keep your existing Showboat documents. The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0.6.1 workflow, including `verify`, `extract` and remote delivery through `SHOWBOAT_REMOTE_URL`. Newly recorded documents identify mdrun. Its command-line parser, help and diagnostics differ from Showboat's.
+Keep your existing Showboat documents. The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0.6.1 workflow. You can [refresh output in a separate copy](#record-a-payment) with `verify --output`, recover authoring commands with `extract` and send updates through `SHOWBOAT_REMOTE_URL`. Newly recorded documents identify mdrun. Its command-line parser, help and diagnostics differ from Showboat's.
 
 | When you want to… | What mdrun adds |
 | --- | --- |
@@ -283,7 +317,9 @@ Keep your existing Showboat documents. The seven [document commands](docs/plans/
 
 mdrun is an independent project with no affiliation with or endorsement from Showboat.
 
-## More ways to use executable Markdown
+## What can you do with mdrun?
+
+Use the [CLI walkthrough](#demonstrate-a-cli-feature) to teach a feature, the [notebook](#keep-a-living-notebook) to explore a question, or the [review steps](#review-the-evidence) to check someone else’s work. A single document can serve all three purposes.
 
 ### Show a reviewer what changed on screen
 
@@ -291,13 +327,83 @@ In [Simon Willison’s form demo](https://github.com/simonw/showboat-demos/blob/
 
 Use the same pattern with your browser tool of choice. [Attach the screenshots with `mdrun image`](docs/guides/documents.md#correct-an-entry-or-add-an-image) and record the command that reads the confirmation with `mdrun exec`. A reviewer can spot a clipped message in the picture. **`mdrun verify` checks the recorded text and skips image blocks.** It does not retake or compare screenshots.
 
-### Explore data and code
+### Find a use case
 
-| Task | What to capture |
+Expand a group for ideas about what to demonstrate and what a reader could check. These are ways to use mdrun with your own tools and inputs. The linked examples show several of them in practice.
+
+<details>
+<summary><strong>Executable documentation</strong> — teach a feature, a workflow or a whole application</summary>
+
+| Task | What to put in the document |
 | --- | --- |
-| [Test an API](https://simonwillison.net/guides/agentic-engineering-patterns/agentic-manual-testing/) | Send a request to a local test service, read the resource back and show how an invalid request fails. Select stable fields for replay. |
-| [Explain a codebase](https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/) | Extract short passages from the source alongside your explanation. Verification can flag a passage that changed. |
-| [Share a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Record the query and its numbers, then attach a chart so readers can see the trend. |
+| [Demonstrate a new option](#demonstrate-a-cli-feature) | Run the default and the new option on identical input. Point out the one result that matters. |
+| [Tour a CLI](https://github.com/simonw/sqlite-history-json/blob/main/demos/cli.md) | Introduce the commands by following one dataset from creation to recovery. |
+| Write a getting-started tutorial | Take a new user from an empty directory to a result they can recognize. |
+| Maintain a collection of feature guides | Give each task a short, independently runnable document. [Search across them](docs/guides/documents.md#find-inspect-and-recreate) when an option changes. |
+| Document an end-to-end workflow | Create an item, inspect it, make a change, validate it and read it back. |
+| Demonstrate error handling | Show the rejected input, the diagnostic and the corrected command. Print the exit status if it matters. |
+| Explain interacting options | Change one option at a time, then combine them to show which setting takes precedence. |
+| Teach an API | Create a resource on a test service, retrieve it and select the stable response fields a client needs. |
+| [Demonstrate a graphical application](#show-a-reviewer-what-changed-on-screen) | Pair screenshots of a user action with the text the application displays afterward. |
+| [Illustrate release notes](https://simonwillison.net/2026/feb/17/rodney/) | Link each visible change to a short example readers can try on the release. |
+| [Explain an unfamiliar codebase](https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/) | Follow a request through the code. Extract the relevant source passages so edits show up on replay. |
+| Document an integration | Feed one tool’s export into another and show which fields survive the round trip. |
+| Explain configuration | Compare the built-in defaults with a project setting and a command-line override. |
+| Guide a migration | Run the old and new commands on the same input. Identify intentional differences. |
+| Maintain README examples | Link the README to small executable examples and check that its excerpts still match them. |
+| Publish a cookbook | Give each common problem a recipe, sample input and recognizable result. |
+| Create training material | Give learners a starting state and a result they can reproduce after an exercise. |
+
+</details>
+
+<details>
+<summary><strong>Living notebooks</strong> — investigate a question and revisit the answer</summary>
+
+| Task | What to put in the document |
+| --- | --- |
+| [Explore a dataset](#keep-a-living-notebook) | Start with a total, break it down and trace an unexpected number to the rows behind it. |
+| Explore structured data | Inspect one JSON object, select fields with jq and show how missing values affect the result. |
+| Research an unfamiliar API | Reproduce an example from its documentation, then change one request to test an assumption. |
+| [Present a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Keep the query and the numbers beside a chart so readers can check the trend. |
+| [Refresh a recurring analysis](#record-a-payment) | Keep the query fixed, supply the next dataset and explain the differences before accepting them. |
+| Investigate software behavior | Try an empty input, a typical case and a boundary value. Describe the rule that fits the observations. |
+| Diagnose a bug | Record a hypothesis and the smallest experiment that could disprove it. Keep the surprising result. |
+| Compare implementations | Run the same examples through both implementations and isolate where their answers diverge. |
+| Evaluate libraries or tools | Try the same real task with each candidate and record the limitations that affect your choice. |
+| Test feasibility | Show a proposed approach working on a small case, then probe its most important constraint. |
+| Keep a research journal | Append a question, experiment and conclusion for each session. Preserve earlier inputs when history matters. |
+| [Profile a codebase](#replay-an-existing-showboat-guide) | Compare two measurements and explain which files account for the difference. |
+| Investigate data quality | Find duplicates, missing values or impossible combinations. Include one example of each. |
+| Make a calculation reproducible | State the units and assumptions, show intermediate values and check the result against a known case. |
+| Investigate an incident | Run diagnostic queries against a sanitized snapshot and reconstruct the sequence of events. |
+| Support an architecture decision | Link the decision record to the experiment behind it and state what result would change the decision. |
+| Publish a runnable technical article | Give readers an input they can vary and explain how to interpret the resulting change. |
+
+</details>
+
+<details>
+<summary><strong>Evidence and verification</strong> — reproduce a result, review a change or check a release</summary>
+
+| Task | What to put in the document |
+| --- | --- |
+| [Hand off work from a coding agent](#ask-a-coding-agent) | Ask the agent to capture what it ran, what it observed and which cases it left unchecked. |
+| [Document exploratory testing](https://simonwillison.net/guides/agentic-engineering-patterns/agentic-manual-testing/) | Exercise a realistic user journey beyond the automated suite and explain what each observation establishes. |
+| Support a pull request | Give reviewers a short walkthrough of the changed behavior and the inputs to reproduce it. |
+| [Audit accessibility](https://github.com/simonw/showboat-demos/blob/main/datasette-database-page-accessibility-audit/README.md) | Record accessible names, roles and focus behavior alongside screenshots. Flag what still needs human review. |
+| [Share live progress](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | With a [compatible receiver](docs/guides/reference.md#remote-delivery), share approved notes, captures and images as the agent records them. Confirm delivery separately. |
+| Check documentation in CI | Replay maintained guides with known inputs and retain the failing diff for reviewers. |
+| [Check CLI compatibility](#replay-an-existing-showboat-guide) | Replay an unchanged guide against a replacement CLI and investigate each changed result. |
+| Qualify a release | Run the documented workflows against the packaged executable. Check statuses and file effects separately. |
+| Report a bug | Supply the smallest reproducible input, the observed result and a separate statement of the expected behavior. |
+| Accept a bug fix | Verify the original failing case and a neighboring case that should still work. |
+| Express acceptance criteria | Agree on an example and its expected result before implementation, then check the finished command against it. |
+| Help a customer troubleshoot | Share a repeatable diagnostic using synthetic inputs and explain how to interpret each outcome. |
+| Write an operational runbook | Use repeatable, read-only checks and describe the decision each result informs. Keep manual interventions in prose. |
+| Check an environment | Exercise the required tools and a small end-to-end operation in a newly prepared environment. |
+| Compare platforms | Replay the same inputs on macOS and Linux. Distinguish expected formatting differences from behavior changes. |
+| Request independent agent review | Have a second agent inspect the commands, reproduce the result and check it against the original requirements. |
+
+</details>
 
 ## Why I built mdrun
 
