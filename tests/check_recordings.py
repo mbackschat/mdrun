@@ -43,9 +43,13 @@ def check_screenshots():
     images = re.findall(r"^```\n\n!\[.*?\]\(([^)]+)\)$", path.read_text(), re.M)
     if len(set(images)) != 2 or len(images) != 2:
         raise ValueError("expected separate closed and open screenshots")
+    readme = (EXAMPLES.parents[1] / "README.md").read_text()
+    if f"](docs/examples/orders/{images[1]})" not in readme:
+        raise ValueError("the README should show the expanded packing list")
     for image in images:
-        if not (path.parent / image).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ValueError(f"invalid PNG: {image}")
+        data = (path.parent / image).read_bytes()
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB\x60\x82"):
+            raise ValueError(f"missing PNG signature or end: {image}")
 
 
 def replay(binary, browser, scratch):

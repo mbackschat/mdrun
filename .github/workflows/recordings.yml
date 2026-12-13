@@ -54,7 +54,10 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Check CLI walkthrough and changed filter
         if: matrix.tool == 'locmetry'
-        run: cargo test --locked --test integration bootstrap::readme_locmetry_distinguishes_production_from_colocated_tests -- --ignored --exact --nocapture
+        shell: bash
+        run: |
+          cargo test --locked --test integration bootstrap::readme_locmetry_distinguishes_production_from_colocated_tests -- --ignored --exact --nocapture | tee "$RUNNER_TEMP/recording-test.log"
+          grep -F "test result: ok. 1 passed;" "$RUNNER_TEMP/recording-test.log"
       - name: Check browser interaction
         if: matrix.tool == 'rodney'
         run: |

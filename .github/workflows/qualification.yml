@@ -31,11 +31,13 @@ jobs:
       - name: Replay local recordings and check the payment change
         if: matrix.os == 'ubuntu-24.04'
         timeout-minutes: 4
+        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y sqlite3 jq
           python3 tests/check_recordings.py --mdrun target/debug/mdrun
-          cargo test --locked --test integration bootstrap::readme_notebook_recalculates_both_answers_without_overwriting_the_original -- --ignored --exact
+          cargo test --locked --test integration bootstrap::readme_notebook_recalculates_both_answers_without_overwriting_the_original -- --ignored --exact | tee "$RUNNER_TEMP/recording-test.log"
+          grep -F "test result: ok. 1 passed;" "$RUNNER_TEMP/recording-test.log"
       - name: Qualify shared native custody coordination
         timeout-minutes: 1
         run: |
