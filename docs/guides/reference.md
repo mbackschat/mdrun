@@ -11,6 +11,7 @@ An exit status answers a different question for recording, verification and mana
 | Successful help, version, guide, document editing, inventory or preview | `0` |
 | `verify`: recorded output matches | `0` |
 | `verify`: changed recorded output or execution/document error | `1` |
+| `sync` (development build) | `0` for success, `1` for errors or stale excerpts with `--check` |
 | Invalid CLI usage | `2` from clap |
 | `exec` | Executed program's exit status; `255` for signal termination on supported Unix platforms |
 | `session` | Author's exit status, or `128 + signal` for a signalled author, when session health/cleanup succeeds; `1` for infrastructure or uncertain cleanup failure |
@@ -35,6 +36,7 @@ A session invocation preserves separate stdout/stderr unless the caller merges t
 - Use `init` for a new destination; it refuses an existing file. `note`, `exec`, `image` and `pop` edit the selected document.
 - Choose `verify --output` deliberately. Ordinary verification leaves the input unchanged, but an output copy may replace an existing destination. Selecting the input path itself explicitly permits an in-place update.
 - Find copied images beside the document. Removing an image's Markdown entry leaves the copied file in place.
+- Resolve `sync` includes relative to each page. The command reads local Markdown without replay or remote delivery. Use `--check` to print differences on stdout without writing. Review included paths before sharing the result.
 - Supply the binding path explicitly. mdrun does not search ancestor directories for a binding.
 - Keep report paths distinct from the binding, verification inputs and selected output, including through symlinks or hard links. Complete reports replace their destination through a temporary file and rename; a publication error fails the command.
 - Use the reported status path to investigate uncertain cleanup. Managed sessions create private temporary state with protected credentials; successful cleanup removes it, while uncertain cleanup can retain it.

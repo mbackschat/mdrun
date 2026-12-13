@@ -49,6 +49,15 @@ pub const POP: &str = "Example:
 Removes the final note, code/output pair or image entry. Copied images stay
 on disk. Earlier entries and unmanaged source remain intact.";
 
+pub const SYNC: &str = "Put this line in README.md, then run the commands below:
+  <!-- mdrun:include docs/demo.md -->
+  mdrun sync README.md
+  mdrun sync README.md --check
+
+Paths are relative to the page. Use docs/demo.md#results for one section.
+Add source before --> to display literal Markdown. Edit the source file.
+sync adds a checksum and end marker, and refuses to replace local edits.";
+
 pub const VERIFY: &str = "Examples:
   mdrun verify demo.md
   mdrun verify demo.md --output candidate.md

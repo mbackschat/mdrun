@@ -113,6 +113,17 @@ pub enum Command {
         filename: Option<OsString>,
     },
 
+    /// Refresh Markdown excerpts without running commands.
+    #[command(after_long_help = help::SYNC)]
+    Sync {
+        /// Pages containing local include comments.
+        #[arg(required = true, num_args = 1.., value_name = "FILE")]
+        files: Vec<PathBuf>,
+        /// Print differences and exit 1 if stale. Write nothing.
+        #[arg(long)]
+        check: bool,
+    },
+
     /// Find commands without running them.
     #[command(after_long_help = help::LIST)]
     List {

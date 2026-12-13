@@ -77,67 +77,19 @@ struct Section<'a> {
 }
 
 fn sections(source: &str) -> Vec<Section<'_>> {
-    guide_lines(source)
+    crate::markdown::lines(source)
         .filter_map(|(start, line, prose)| {
             let title = prose.then_some(line)?.strip_prefix("## ")?.trim();
-            let id = title
-                .to_ascii_lowercase()
-                .chars()
-                .filter_map(|character| match character {
-                    'a'..='z' | '0'..='9' | '-' => Some(character),
-                    ' ' => Some('-'),
-                    _ => None,
-                })
-                .collect();
+            let id = crate::markdown::section_id(title);
             Some(Section { id, title, start })
         })
         .collect()
 }
 
-#[derive(Clone, Copy)]
-struct Fence {
-    marker: u8,
-    width: usize,
-}
-
-fn fence_marker(line: &str) -> Option<(Fence, &str)> {
-    let indented = line.trim_start_matches(' ');
-    let marker = *indented.as_bytes().first()?;
-    if line.len() - indented.len() > 3 || !matches!(marker, b'`' | b'~') {
-        return None;
-    }
-    let width = indented.bytes().take_while(|&byte| byte == marker).count();
-    (width >= 3).then(|| (Fence { marker, width }, &indented[width..]))
-}
-
-fn guide_lines(source: &str) -> impl Iterator<Item = (usize, &str, bool)> {
-    source
-        .split_inclusive('\n')
-        .scan((0, None::<Fence>), |(offset, fence), line| {
-            let start = *offset;
-            *offset += line.len();
-            let was_fenced = fence.is_some();
-            if let Some((found, rest)) = fence_marker(line) {
-                match *fence {
-                    Some(open)
-                        if found.marker == open.marker
-                            && found.width >= open.width
-                            && rest.trim().is_empty() =>
-                    {
-                        *fence = None;
-                    }
-                    None if found.marker != b'`' || !rest.contains('`') => *fence = Some(found),
-                    _ => {}
-                }
-            }
-            Some((start, line, !was_fenced && fence.is_none()))
-        })
-}
-
 fn with_release_links(source: &str) -> String {
     let base = Url::parse(GUIDE_BASE).expect("valid repository URL");
     let mut output = String::with_capacity(source.len());
-    for (_, line, prose) in guide_lines(source) {
+    for (_, line, prose) in crate::markdown::lines(source) {
         if prose {
             write_prose_links(line, &base, &mut output);
         } else {

@@ -5,8 +5,10 @@ mod document;
 mod guides;
 #[cfg(test)]
 mod manual;
+mod markdown;
 mod remote;
 mod session;
+mod sync;
 
 use clap::Parser;
 use std::ffi::OsStr;

@@ -14,6 +14,7 @@ Ordinary execution starts a process for each command. A managed session can inst
 | --- | --- |
 | Author a demonstration | `init`, `note`, `exec`, `image` and `pop` create and edit Markdown, capture combined stdout/stderr, include copied images and undo the last entry. Text, code and image inputs can come from stdin. |
 | Check or update results | `verify` replays commands and compares captures. Ordinary verification leaves the input document unchanged; `--output` writes updated captures, including in place when the input path is explicitly selected. |
+| Publish reviewed excerpts | `sync FILE...` updates local inclusions. `--check` reports stale pages without writing. Both work without executing commands. |
 | Recreate authoring steps | `extract` emits shell commands that reconstruct a document. |
 | Inspect commands | `list` inventories executable blocks; `preview` returns original fenced source without execution. Their precise contracts are below. |
 | Reuse application startup | Native sessions and the Node, JVM and Python SDKs implement the [version-1 execution contract](plans/session-protocol.md). Application adapters establish eligibility and cleanup. |
@@ -23,6 +24,14 @@ Ordinary execution starts a process for each command. A managed session can inst
 New documents identify mdrun. Editing preserves untouched legacy source and metadata. Working-directory selection, command exit statuses, image alt text and extraction quoting are part of the document contract, detailed below and in the [document guide](guides/documents.md).
 
 Clap owns parsing, help and version output. Informational requests exit 0; invalid or missing arguments exit 2; document/verification failures exit 1. `exec` returns the child status, with 255 for signal termination on qualified Unix behavior. No installed Showboat or language runtime is required to start the host; its compiled Rust dependencies supply the host functionality.
+
+## Publishing excerpts
+
+The development command `sync` recognizes standalone, unindented `<!-- mdrun:include path.md -->` lines outside backtick and tilde fences. Resolve each UTF-8 source relative to the page. A unique `#section-id` selects a heading and its descendants. The optional word `source` displays literal Markdown. Preserve headings, link destinations and code. Omit the standard paired date and document ID under a recording title. No template expansion, recursive inclusion, command execution or remote delivery occurs.
+
+The first update adds a checksum to the opening comment and a closing `<!-- /mdrun:include -->`. Later updates check the enclosed text before replacing it. Detect accidental edits across LF and CRLF checkouts. Preserve surrounding text. Reject malformed or unmatched markers, ambiguous sections and pages used as sources. Validate all pages before publication. Replace each changed file independently. An I/O failure can leave earlier files updated.
+
+Success is silent. `--check` prints differences on stdout and exits 1 for stale content. Errors use stderr and status 1. Review include paths and content before publishing. Relative references retain their spelling and resolve from the published page.
 
 ## Required document behavior
 

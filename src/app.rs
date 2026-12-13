@@ -16,6 +16,7 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
     let remote_url = std::env::var("SHOWBOAT_REMOTE_URL").ok();
     let remote = remote_url.as_deref();
     match action {
+        Action::Sync { files, check } => return crate::sync::run(files, *check),
         Action::Guide {
             topic,
             sections,

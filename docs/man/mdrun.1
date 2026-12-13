@@ -43,6 +43,9 @@ Verify independent documents in parallel with a binding
 mdrun\-extract(1)
 Print a script to recreate a document
 .TP
+mdrun\-sync(1)
+Refresh Markdown excerpts without running commands
+.TP
 mdrun\-list(1)
 Find commands without running them
 .TP
@@ -86,6 +89,9 @@ v0.1.0
 \&\fBverify\fR: changed recorded output or execution/document error
 \&\fB1\fR
 .TP
+\&\fBsync\fR (development build)
+\&\fB0\fR for success, \fB1\fR for errors or stale excerpts with \fB\-\-check\fR
+.TP
 \&Invalid CLI usage
 \&\fB2\fR from clap
 .TP
@@ -120,6 +126,8 @@ v0.1.0
 \&Choose \fBverify \-\-output\fR deliberately. Ordinary verification leaves the input unchanged, but an output copy may replace an existing destination. Selecting the input path itself explicitly permits an in\-place update.
 .IP \(bu 2
 \&Find copied images beside the document. Removing an image's Markdown entry leaves the copied file in place.
+.IP \(bu 2
+\&Resolve \fBsync\fR includes relative to each page. The command reads local Markdown without replay or remote delivery. Use \fB\-\-check\fR to print differences on stdout without writing. Review included paths before sharing the result.
 .IP \(bu 2
 \&Supply the binding path explicitly. mdrun does not search ancestor directories for a binding.
 .IP \(bu 2

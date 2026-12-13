@@ -53,7 +53,7 @@ pub fn inventory(
                 if let Some(title) = prose
                     .split(|&byte| byte == b'\n')
                     .rev()
-                    .find_map(atx_heading)
+                    .find_map(|line| crate::markdown::atx_heading(line).map(|(_, title)| title))
                 {
                     heading = Some(text(title, "heading", file)?.to_owned());
                 }
@@ -233,28 +233,4 @@ fn readable(text: &str) -> String {
         }
     }
     escaped
-}
-
-fn atx_heading(line: &[u8]) -> Option<&[u8]> {
-    let indentation = line.iter().take_while(|&&byte| byte == b' ').count();
-    if indentation > 3 {
-        return None;
-    }
-    let line = &line[indentation..];
-    let width = line.iter().take_while(|&&byte| byte == b'#').count();
-    if !(1..=6).contains(&width) {
-        return None;
-    }
-    let rest = &line[width..];
-    if rest.first().is_some_and(|byte| !b" \t".contains(byte)) {
-        return None;
-    }
-    let title = rest.trim_ascii();
-    let closing = title.iter().rev().take_while(|&&byte| byte == b'#').count();
-    let prefix = &title[..title.len() - closing];
-    if closing > 0 && (prefix.is_empty() || prefix.ends_with(b" ") || prefix.ends_with(b"\t")) {
-        Some(prefix.trim_ascii_end())
-    } else {
-        Some(title)
-    }
 }
