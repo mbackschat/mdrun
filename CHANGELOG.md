@@ -2,8 +2,8 @@
 
 ## Unreleased
 
+- Update `serde_json` to 1.0.157 for [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html). Replace the yanked Serde and pin-project-lite versions.
 - Publish local Markdown excerpts with `mdrun sync`. Use `--check` to catch stale copies without writing files or executing examples.
-
 - Try a recording and a deliberate mismatch with `mdrun --help`. Shorter command summaries point to focused offline guidance, and `verify` groups options that require `--binding`.
 - Fix warm calls on macOS that exited with status 125 when reading from or writing to `/dev/null`. Direct redirection now works for stdin, stdout and stderr.
 - Identify failed native streams in the session report when the client can deliver the diagnostic.

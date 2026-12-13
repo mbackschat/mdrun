@@ -1,8 +1,8 @@
 # Dependency and repository security
 
-Review a dependency change before compiling it: Rust build scripts and procedural macros can execute during tooling as well as during a normal build. This page gives maintainers the adoption checks, the narrow exception for an urgent security fix, and the repository controls that detect known vulnerabilities and leaked credentials.
+Review dependency changes before compiling them. Rust build scripts and procedural macros can execute during tooling as well as during a normal build. This page explains the adoption checks, how to review fixes and which repository controls detect known vulnerabilities and leaked credentials.
 
-The owner adopted the policy on 2026-11-16. Routine Rust dependencies must be stable, non-yanked releases published at least 14 days before adoption, including every resolved transitive dependency. Security alerts and security-fix pull requests remain immediate. Every security update requires review; none is automatically merged.
+The 14-day quarantine applies to Rust feature releases. Adopt verified security fixes promptly. Reviewed releases containing only corrections, including compatibility and soundness fixes, can also be adopted immediately. Every direct and transitive crate must be stable and non-yanked. Every update requires review.
 
 ## Dependency quarantine
 
@@ -14,18 +14,15 @@ python3 scripts/dependency_policy.py
 
 The guard checks every registry version in [Cargo.lock](../Cargo.lock) against crates.io publication dates and yank status. It rejects prereleases and unreviewed dependency sources, and fails if registry evidence cannot be obtained. CI, release builds and Rust CodeQL extraction run it before dependency build code can execute. A version proposed by an update tool still needs this complete-lockfile check: dependency resolution and security fixes can introduce versions beyond the update being proposed.
 
-[Dependabot](../.github/dependabot.yml) checks Cargo, GitHub Actions and the JVM SDK's Maven manifest weekly. Cargo updates cover direct and transitive dependencies. Cargo and Maven version updates use a 14-day cooldown; GitHub documents that [cooldown applies to version updates, not security updates](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown). The cooldown does not replace the guard. A JVM update also needs an explicitly reviewed matching [SDK lock](../sdk/jvm/dependencies.lock.json); a POM-only update fails preparation before compilation.
+[Dependabot](../.github/dependabot.yml) checks Cargo, GitHub Actions and the JVM SDK's Maven manifest weekly. Cargo proposals cover direct and transitive dependencies. The [default GitHub cooldown](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown) controls Cargo version proposals and excludes security updates. The repository guard controls adoption. Maven retains its separate 14-day cooldown and [SDK lock](../sdk/jvm/dependencies.lock.json) checks.
 
-### Review an urgent security-fix exception
+### Review a fix before the feature waiting period ends
 
-If a verified security fix cannot wait for quarantine, use an exact crate-and-version exception in [dependency-exceptions.json](../.github/dependency-exceptions.json):
+1. Check the upstream changes since the locked version. A patch number or a pull request label alone cannot establish what changed. Treat a release that introduces features as a feature release unless it carries a verified security fix. Unclassified releases wait until reviewed or 14 days old.
+2. Record each younger fix in [dependency-exceptions.json](../.github/dependency-exceptions.json) with its exact `name`, `version`, `kind`, HTTPS `reviewed_change` URL, `rationale`, `tests` and inclusive UTC `expires` date covering the day it reaches 14 days. Use `fix` for corrections only. Use `security` for a verified security fix and include its HTTPS `advisory` URL. Check whether the affected code is enabled in mdrun.
+3. Run the guard before compiling, review the [crate notices](distribution.md#regenerate-crate-notices-after-dependency-changes) and run the applicable tests. Remove obsolete entries when updating the inventory. Once a version reaches 14 days the guard ignores its review entry.
 
-1. Review the advisory's affected versions and the upstream fix.
-2. Record the advisory URL, rationale, reviewed upstream change URL, relevant test evidence and expiry date.
-3. Run the applicable checks before merging.
-4. Remove the exception when it expires or is superseded.
-
-An exception waives only the age threshold. Prerelease and yank checks still apply. Do not exempt security pull requests as a class or ignore a vulnerability to pass a check. The [dependency inventory](dependencies.md) records the adopted libraries and their evidence; [distribution](distribution.md#regenerate-crate-notices-after-dependency-changes) covers the associated notice update.
+The guard checks the fields and scope of a review. Maintainers verify its evidence. No entry permits a yanked version or prerelease. The [dependency inventory](dependencies.md) records the current choices.
 
 ## Automated checks
 

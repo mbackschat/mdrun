@@ -24,7 +24,7 @@ class DependencyPolicyTests(unittest.TestCase):
         self.assertTrue(policy.check_release("sample", self.release(yanked=True), self.now, []))
 
     def test_exception_requires_exact_version_advisory_review_and_expiry(self):
-        exception = {"name": "sample", "version": "1.2.3", "advisory": "https://rustsec.org/advisories/RUSTSEC-2026-0000.html",
+        exception = {"kind": "security", "name": "sample", "version": "1.2.3", "advisory": "https://rustsec.org/advisories/RUSTSEC-2026-0000.html",
                      "rationale": "Verified upstream fix applies to the enabled feature.",
                      "reviewed_change": "https://github.com/example/sample/commit/1234",
                      "tests": "Focused regression and full suite passed.", "expires": "2026-11-20"}
@@ -36,6 +36,25 @@ class DependencyPolicyTests(unittest.TestCase):
         self.assertTrue(policy.check_release("sample", self.release(age=1, version="1.2.4"), self.now, [exception]))
         self.assertTrue(policy.check_release("sample", self.release(age=1), self.now + timedelta(days=5), [exception]))
         self.assertTrue(policy.check_release("sample", self.release(age=1, yanked=True), self.now, [exception]))
+
+    def test_only_reviewed_fixes_skip_the_feature_wait(self):
+        fix = {"kind": "fix", "name": "sample", "version": "1.2.3",
+               "rationale": "Corrects a compiler compatibility regression.",
+               "reviewed_change": "https://github.com/example/sample/releases/tag/v1.2.3",
+               "tests": "Run the locked build and integration suite.", "expires": "2026-11-20"}
+        fresh = self.release(age=0)
+        self.assertEqual(policy.check_release("sample", fresh, self.now, [fix]), [])
+        for field in fix:
+            incomplete = {key: value for key, value in fix.items() if key != field}
+            self.assertTrue(policy.check_release("sample", fresh, self.now, [incomplete]), field)
+        for change in ({"kind": "feature"}, {"kind": "security"}, {"kind": "patch"},
+                       {"name": "other"}, {"version": "1.2.4"}, {"expires": "2026-11-15"},
+                       {"reviewed_change": "unverified"}, {"tests": " "}):
+            self.assertTrue(policy.check_release("sample", fresh, self.now, [fix | change]), change)
+        self.assertTrue(policy.check_release("sample", self.release(age=0, yanked=True), self.now, [fix]))
+        rc = "1.2.3-rc.1"
+        self.assertTrue(policy.check_release("sample", self.release(age=0, version=rc), self.now,
+                                             [fix | {"version": rc}]))
 
     def test_every_locked_registry_package_is_checked_including_transitives(self):
         packages = [{"name": "mdrun", "version": "0.1.0"},

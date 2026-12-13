@@ -11,18 +11,26 @@ Runtime SDK/application dependencies are qualified separately from the native ho
 | clap | 4.6.7, 2026-09-14 | Standard argument parsing, help, version and diagnostics; handwritten CLI parsing is explicitly excluded |
 | base64 | 0.23.1, 2026-08-04 | Canonical binary chunk encoding in the bounded SDK wire protocol |
 | libc | 0.2.191, 2026-10-16 | POSIX descriptor transfer, signals, process custody and native group observation |
-| serde | 1.0.229, 2026-07-18 | Typed binding/protocol validation and lossless native context serialization |
-| serde_json | 1.0.154, 2026-10-11 | Correct JSON inventory encoding, including escaped text; avoids a custom JSON serializer |
+| serde | 1.0.230, 2026-12-08 | Typed binding/protocol validation and lossless native context serialization |
+| serde_json | 1.0.157, 2026-12-07 | Correct JSON inventory encoding, including escaped text; avoids a custom JSON serializer |
 | time | 0.3.55, 2026-08-01 | UTC timestamp/date construction and RFC3339 output without an external date executable |
 | uuid | 1.29.0, 2026-10-23 | Random v4 document identities and copied-image names |
 | ureq | 3.5.0, 2026-10-21 | Native HTTP/TLS delivery; rustls enabled, unrelated compression/cookie/JSON features excluded |
 | url | 2.5.8, 2026-01-05 | Correct relative redirect resolution for replayable POST bodies; ureq's default 307/308 handling differs from the required behavior |
 
-Publication dates were checked against crates.io on 2026-11-16. The manifest pins these choices and [Cargo.lock](../Cargo.lock) pins transitives. The complete resolved graph, including development and target-specific dependencies, is subject to the [security quarantine](security.md#dependency-quarantine) before compilation.
+Publication dates were checked against crates.io on 2026-12-13. The manifest pins these choices and [Cargo.lock](../Cargo.lock) pins transitives. The complete resolved graph, including development and target-specific dependencies, is subject to the [dependency policy](security.md#dependency-quarantine) before compilation.
 
 ### Adoption evidence
 
-The initial age audit held back eight transitive releases. Selected `rustls-webpki 0.103.16` includes the fix for [RUSTSEC-2026-0382](https://rustsec.org/advisories/RUSTSEC-2026-0382), and `webpki-roots 1.0.11` includes the fix for [RUSTSEC-2026-0381](https://rustsec.org/advisories/RUSTSEC-2026-0381). The reviewed newer releases did not justify a security exception. No age exception is currently active.
+The [review records](../.github/dependency-exceptions.json) cover five fixes adopted on 2026-12-13.
+
+| Release | Reason for immediate adoption |
+| --- | --- |
+| [serde_json 1.0.157](https://github.com/serde-rs/json/releases/tag/v1.0.157) | Fixes [nested RawValue deserialization](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and includes the [boolean map key fix](https://rustsec.org/advisories/RUSTSEC-2026-0659.html). The locked graph enables only `default` and `std` for serde_json. The source review found no boolean-keyed JSON maps in mdrun. |
+| [serde, serde_core and serde_derive 1.0.230](https://github.com/serde-rs/serde/releases/tag/v1.0.230) | Replaces the yanked 1.0.229 set. Corrects compiler version requirements and an attribute emitted by the derive macro. |
+| [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite/blob/v0.2.19/CHANGELOG.md) | Replaces the yanked 0.2.17 transitive dependency of futures-util. The macro rejects invalid combinations of drop implementations. The complete lockfile check includes this crate even though the native mdrun build does not use it. |
+
+The initial age audit held back eight transitive releases. Selected `rustls-webpki 0.103.16` includes the fix for [RUSTSEC-2026-0382](https://rustsec.org/advisories/RUSTSEC-2026-0382), and `webpki-roots 1.0.11` includes the fix for [RUSTSEC-2026-0381](https://rustsec.org/advisories/RUSTSEC-2026-0381). The reviewed newer releases did not justify a security exception.
 
 Session work promoted already-locked `base64`, `libc` and `serde` versions to direct dependencies and enabled Serde's existing derive package. The complete graph was rechecked before compilation with zero age, prerelease or yanked-version violations; that promotion changed no registry package version.
 

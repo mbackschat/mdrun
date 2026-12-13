@@ -1,3 +1,50 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "kind": "security",
+      "name": "serde_json",
+      "version": "1.0.157",
+      "advisory": "https://rustsec.org/advisories/RUSTSEC-2026-0650.html",
+      "reviewed_change": "https://github.com/serde-rs/json/compare/v1.0.154...v1.0.157",
+      "rationale": "Fixes nested RawValue parsing and includes the boolean map key fix for RUSTSEC-2026-0659. Neither affected configuration was identified in mdrun.",
+      "tests": "cargo test --locked covers JSON inventory, binding validation and frame parsing",
+      "expires": "2026-12-21"
+    },
+    {
+      "kind": "fix",
+      "name": "pin-project-lite",
+      "version": "0.2.19",
+      "reviewed_change": "https://github.com/taiki-e/pin-project-lite/compare/v0.2.17...v0.2.19",
+      "rationale": "Replaces the yanked transitive version and rejects incompatible drop implementations that can violate pinning guarantees.",
+      "tests": "Check the complete lockfile and reproduce notices for the transitive crate. The native build does not exercise its macro.",
+      "expires": "2026-12-16"
+    },
+    {
+      "kind": "fix",
+      "name": "serde",
+      "version": "1.0.230",
+      "reviewed_change": "https://github.com/serde-rs/serde/releases/tag/v1.0.230",
+      "rationale": "Replaces the yanked release and corrects the declared Rust version to match serde_derive.",
+      "tests": "cargo test --locked covers serialization and deserialization of native session data",
+      "expires": "2026-12-22"
+    },
+    {
+      "kind": "fix",
+      "name": "serde_core",
+      "version": "1.0.230",
+      "reviewed_change": "https://github.com/serde-rs/serde/compare/v1.0.229...v1.0.230",
+      "rationale": "The corrected serde release requires this exact companion version, replacing yanked serde_core 1.0.229.",
+      "tests": "cargo test --locked covers JSON inventory and native context round trips",
+      "expires": "2026-12-22"
+    },
+    {
+      "kind": "fix",
+      "name": "serde_derive",
+      "version": "1.0.230",
+      "reviewed_change": "https://github.com/serde-rs/serde/pull/3133",
+      "rationale": "Corrects an invalid attribute on generated inherent implementations and replaces yanked serde_derive 1.0.229.",
+      "tests": "cargo test --locked covers derived binding and wire types, and Clippy checks all targets",
+      "expires": "2026-12-22"
+    }
+  ]
 }

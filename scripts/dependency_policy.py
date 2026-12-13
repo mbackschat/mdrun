@@ -24,14 +24,20 @@ def check_release(name, release, now, exceptions):
     for exception in exceptions:
         if exception.get("name") != name or exception.get("version") != version:
             continue
-        required = ["advisory", "rationale", "reviewed_change", "tests", "expires"]
+        kind = exception.get("kind")
+        if kind not in ("security", "fix"):
+            continue
+        links = ["reviewed_change"]
+        if kind == "security":
+            links.append("advisory")
+        required = [*links, "rationale", "tests", "expires"]
         if not all(isinstance(exception.get(key), str) and exception[key].strip() for key in required):
             continue
-        if not all(exception[key].startswith("https://") for key in ["advisory", "reviewed_change"]):
+        if not all(exception[key].startswith("https://") for key in links):
             continue
         if date.fromisoformat(exception["expires"]) >= now.date():
             return []
-    return [prefix + f"published {published.isoformat()}, younger than 14 days"]
+    return [prefix + f"published {published.isoformat()}, younger than 14 days without a reviewed fix"]
 
 
 def check_packages(packages, metadata, now, exceptions):

@@ -653,7 +653,7 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-[CI on macOS and Linux](.github/workflows/ci.yml) runs independent tests and compares document behavior with Showboat 0.6.1. Runtime and SDK checks use separately prepared fixtures. The [dependency policy](docs/security.md) requires a 14-day wait for new releases and documents exceptions for verified security fixes.
+[CI on macOS and Linux](.github/workflows/ci.yml) runs independent tests and compares document behavior with Showboat 0.6.1. Runtime and SDK checks use separately prepared fixtures. The [Rust dependency policy](docs/security.md) requires a 14-day wait for feature releases. Verified security fixes and reviewed bug fixes can be adopted immediately.
 
 | Read | Purpose |
 | --- | --- |
