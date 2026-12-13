@@ -77,6 +77,14 @@ def kill_group(pid):
         pass
 
 
+def cleanup_step(pid, case_name, number):
+    try:
+        kill_group(pid)
+    except OSError as exc:
+        exc.add_note(f"{case_name} step {number}: cleanup of process group {pid}")
+        raise
+
+
 def observe(command, case, timeout=10, bindings=None):
     requests = []
 
@@ -120,16 +128,18 @@ def observe(command, case, timeout=10, bindings=None):
             if server:
                 env["SHOWBOAT_REMOTE_URL"] = f"http://127.0.0.1:{server.server_port}/capture"
             observations = []
-            for step in case.steps:
+            for number, step in enumerate(case.steps, 1):
                 request_start = len(requests)
                 process = subprocess.Popen([*command, *step.args], cwd=root, env=env,
                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, start_new_session=True)
-                cleanup.callback(kill_group, process.pid)
+                group = cleanup.enter_context(ExitStack())
+                group.callback(cleanup_step, process.pid, case.name, number)
                 try:
                     stdout, stderr = process.communicate(step.stdin, timeout=timeout)
                 except subprocess.TimeoutExpired as exc:
-                    kill_group(process.pid)
+                    # Consume the callback before reaping so case cleanup cannot signal the same ID again.
+                    group.close()
                     process.communicate()
                     raise TimeoutError(f"{case.name}: {step.args!r} exceeded {timeout}s") from exc
                 files = {str(path.relative_to(root)): path.read_bytes()

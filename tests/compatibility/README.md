@@ -51,6 +51,6 @@ In `behavior`, only successful declared `extract` steps project the emitted prog
 
 For a declared non-success HTTP fixture, `behavior` maps only an exact `showboat:`/`mdrun:` warning for that fixture's `server returned N` status. Other warning text, extra diagnostics and incorrect status numbers remain visible. Help/version output and parser failures are excluded cases, not normalized output. Raw extraction scripts and warnings remain in the evidence records, including validation failures.
 
-The environment is whitelisted and each case uses a fresh temporary root. Loopback capture needs permission to bind a local socket. Commands run with a deadline; all started process groups are reclaimed when the case finishes, including timeout and failure paths. These fixtures run trusted test code; the harness is not a sandbox or arbitrary-command isolation service.
+Each case uses a fresh temporary root and an allowlisted environment. Loopback capture needs permission to bind a local socket. The harness cleans up each process group once, immediately on timeout or at the end of the case. A cleanup error fails the run and identifies the case, step and process group. Run only trusted test code.
 
 The [compatibility plan](../../docs/plans/compatibility.md) owns the source inventory, contract decisions and milestone status. Extend the corpus for a discovered behavior or regression, rather than treating its current case count as a completeness argument.

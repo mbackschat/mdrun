@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from oracle import Case, Step, compare, observe, request_fields
+from oracle import Case, Step, compare, kill_group, observe, request_fields
 
 
 class OracleTests(unittest.TestCase):
@@ -162,8 +162,18 @@ class OracleTests(unittest.TestCase):
 
     def test_timeout_is_an_error_not_a_matching_process_result(self):
         case = self.fixture("import time\ntime.sleep(60)\n")
-        with self.assertRaises(TimeoutError):
-            observe([sys.executable], case, timeout=0.05)
+        with patch("oracle.kill_group", wraps=kill_group) as kill:
+            with self.assertRaises(TimeoutError):
+                observe([sys.executable], case, timeout=0.05)
+        kill.assert_called_once()
+
+    def test_denied_cleanup_identifies_the_case_step_and_process_group(self):
+        case = self.fixture("print('done')\n")
+        with patch("oracle.kill_group", side_effect=PermissionError("denied")) as kill:
+            with self.assertRaises(PermissionError) as failure:
+                observe([sys.executable], case)
+        pid = kill.call_args.args[0]
+        self.assertIn(f"probe step 1: cleanup of process group {pid}", failure.exception.__notes__)
 
     def test_successful_case_reclaims_detached_stdio_children(self):
         for enabled in [False, True]:
