@@ -385,7 +385,9 @@ fn root_help_recipe_records_literal_output_and_replays_without_edits() {
 const README: &str = include_str!("../../README.md");
 
 fn readme_fragment(after: &str, fence: &str) -> &'static str {
-    let section = README.split_once(after).expect("missing README example").1;
+    let (_, section) = README
+        .split_once(after)
+        .unwrap_or_else(|| panic!("missing README marker {after:?}"));
     let marker = fence.trim_end_matches(char::is_alphabetic);
     section
         .split_once(&format!("{fence}\n"))
@@ -396,63 +398,9 @@ fn readme_fragment(after: &str, fence: &str) -> &'static str {
         .0
 }
 
-#[test]
-fn readme_handwritten_example_exposes_a_missing_match_and_preserves_input() {
-    let fixture = Fixture::new();
-    let example = "## Your first executable document";
-    let demo = format!("{}\n", readme_fragment(example, "````markdown"));
-    assert!(demo.contains("```output\n2:ERROR timeout\n3:error retry\n```"));
-    fs::write(fixture.0.join("demo.md"), &demo).unwrap();
-    let verified = fixture.run(&["verify", "demo.md"]);
-    assert!(verified.status.success());
-    assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
-    let inventory = fixture.run(&["list", "demo.md", "--filter", "error"]);
-    assert!(inventory.status.success());
-    assert!(String::from_utf8_lossy(&inventory.stdout).contains("block 2\t"));
-    let preview = fixture.run(&["preview", "demo.md", "2"]);
-    assert!(preview.status.success());
-    assert_eq!(
-        String::from_utf8(preview.stdout).unwrap(),
-        format!("```sh\n{}\n```\n", readme_fragment(example, "```sh"))
-    );
-
-    let changed = demo.replace("grep -in error", "grep -n error");
-    assert_ne!(changed, demo);
-    fs::write(fixture.0.join("demo.md"), &changed).unwrap();
-    let mismatch = fixture.run(&["verify", "demo.md"]);
-    assert_eq!(mismatch.status.code(), Some(1));
-    assert_eq!(
-        mismatch.stdout,
-        format!("{}\n", readme_fragment("mdrun verify demo.md", "```text")).as_bytes()
-    );
-    assert_eq!(
-        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
-        changed
-    );
-
-    let updated = fixture.run(&["verify", "demo.md", "--output", "candidate.md"]);
-    assert_eq!(updated.status.code(), Some(1));
-    assert_eq!(updated.stdout, mismatch.stdout);
-    assert_eq!(
-        fs::read_to_string(fixture.0.join("demo.md")).unwrap(),
-        changed
-    );
-    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
-    assert_eq!(candidate, changed.replace("2:ERROR timeout\n", ""));
-    assert!(candidate.contains(&format!(
-        "{}\n",
-        readme_fragment("--output candidate.md", "````markdown")
-    )));
-    assert!(fixture.run(&["verify", "candidate.md"]).status.success());
-}
-
-#[test]
-fn readme_recording_captures_both_matches_from_multiline_stdin() {
-    let fixture = Fixture::new();
-    let recipe = readme_fragment("## Record your first demonstration", "```sh");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("mdrun")).unwrap();
+fn readme_shell(fixture: &Fixture, section: &str) -> Output {
     let output = Command::new("/bin/sh")
-        .args(["-eu", "-c", recipe])
+        .args(["-eu", "-c", readme_fragment(section, "```sh")])
         .current_dir(&fixture.0)
         .env_clear()
         .env("PATH", format!("{}:/usr/bin:/bin", fixture.0.display()))
@@ -463,18 +411,106 @@ fn readme_recording_captures_both_matches_from_multiline_stdin() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stdout, b"2:ERROR timeout\n3:error retry\n");
+    output
+}
+
+fn cleanup_fixture() -> Fixture {
+    let fixture = Fixture::new();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("mdrun")).unwrap();
+    readme_shell(&fixture, "### Try it in an empty directory");
+    fixture
+}
+
+#[test]
+fn readme_cleanup_preview_detects_a_broader_selection_and_preserves_input() {
+    let fixture = cleanup_fixture();
+    let demo = format!(
+        "{}\n",
+        readme_fragment("## What would Git remove?", "````markdown")
+    );
+    let original = fixture.0.join("cleanup.md");
+    fs::write(&original, &demo).unwrap();
+    let verified = readme_shell(&fixture, "### Verify the walkthrough");
+    assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
+
+    let inventory = readme_shell(&fixture, "### mdrun");
+    assert_eq!(
+        inventory.stdout,
+        format!("{}\n", readme_fragment("### mdrun", "```text")).as_bytes()
+    );
+    let preview = readme_shell(&fixture, "mdrun list cleanup.md --filter=build/");
+    assert_eq!(
+        preview.stdout,
+        b"```sh\ngit -C sample clean -n -d -X -- build/\n```\n"
+    );
+
+    assert_eq!(
+        preview.stdout,
+        format!(
+            "{}\n",
+            readme_fragment("mdrun preview cleanup.md 8", "````markdown")
+        )
+        .as_bytes()
+    );
+
+    let changed = demo.replace("clean -n -d -X\n", "clean -n -d -x\n");
+    assert_ne!(changed, demo);
+    fs::write(&original, &changed).unwrap();
+    let mismatch = fixture.run(&["verify", "cleanup.md"]);
+    assert_eq!(mismatch.status.code(), Some(1));
+    assert_eq!(
+        mismatch.stdout,
+        format!("{}\n", readme_fragment("### Change one letter", "```text")).as_bytes()
+    );
+    assert_eq!(fs::read_to_string(&original).unwrap(), changed);
+
+    let updated = fixture.run(&["verify", "cleanup.md", "--output", "candidate.md"]);
+    assert_eq!(updated.status.code(), Some(1));
+    assert_eq!(updated.stdout, mismatch.stdout);
+    assert_eq!(fs::read_to_string(&original).unwrap(), changed);
+    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
+    assert_eq!(
+        candidate,
+        changed.replacen(
+            "Would remove build/\n",
+            "Would remove build/\nWould remove notes.txt\n",
+            1
+        )
+    );
+    assert!(candidate.contains(&format!(
+        "{}\n",
+        readme_fragment("--output candidate.md", "````markdown")
+    )));
+    assert!(fixture.run(&["verify", "candidate.md"]).status.success());
+    for path in ["sample/notes.txt", "sample/.env", "sample/build/report.txt"] {
+        assert!(fixture.0.join(path).is_file(), "{path}");
+    }
+}
+
+#[test]
+fn readme_recording_distinguishes_untracked_ignored_and_scoped_previews() {
+    let fixture = cleanup_fixture();
+    let output = readme_shell(&fixture, "## Record a walkthrough");
+    assert_eq!(
+        output.stdout,
+        b"Would remove notes.txt\nWould remove .env\nWould remove build/\nWould remove build/\n"
+    );
     let recorded = fs::read_to_string(fixture.0.join("recorded.md")).unwrap();
-    let retained = include_str!("../../docs/examples/grep.md");
-    let excerpt = readme_fragment("## Record your first demonstration", "````markdown");
-    assert_eq!(format!("{excerpt}\n"), retained);
+    let retained = include_str!("../../docs/examples/cleanup.md");
+    let excerpt = readme_fragment("## Record a walkthrough", "````markdown");
+    assert!(retained.starts_with(&format!("{excerpt}\n")));
     let (recorded_title, recorded_rest) = recorded.split_once("\n\n").unwrap();
     let (retained_title, retained_rest) = retained.split_once("\n\n").unwrap();
     assert_eq!(recorded_title, retained_title);
     // Each init generates its own timestamp and ID; compare all authored content.
+    let content = recorded_rest.split_once("\n\n").unwrap().1;
+    assert_eq!(content, retained_rest.split_once("\n\n").unwrap().1);
     assert_eq!(
-        recorded_rest.split_once("\n\n").unwrap().1,
-        retained_rest.split_once("\n\n").unwrap().1
+        format!("{recorded_title}\n\n{content}"),
+        format!(
+            "{}\n",
+            readme_fragment("## What would Git remove?", "````markdown")
+        )
     );
     fs::write(fixture.0.join("retained.md"), retained).unwrap();
     assert!(fixture.run(&["verify", "retained.md"]).status.success());

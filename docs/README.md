@@ -1,13 +1,16 @@
 # Documentation
 
-Start with the [README walkthrough](../README.md) to turn a shell command into a Markdown example you can replay. Use the guides below when you want to record longer demonstrations, reuse an application's startup or integrate a project with mdrun.
+Start with the [Git walkthrough](../README.md#what-would-git-remove) to see how changing one option affects a cleanup preview. Use the guides below to record longer demonstrations, reuse an application's startup or integrate a project with mdrun.
 
 ## Write and check demonstrations
 
 | Task | Read |
 | --- | --- |
 | Write Markdown by hand, capture output or update a recording | [Document guide](guides/documents.md) |
-| Try the README's case-insensitive log search | [Recorded grep walkthrough](examples/grep.md) |
+| Replay the Git dry runs | [Setup](../README.md#try-it-in-an-empty-directory) and [recorded walkthrough](examples/cleanup.md) |
+| Inspect commands and replay an existing Showboat guide | [mdrun and LOCmetry case studies](../README.md#two-cli-case-studies) |
+| Turn a query into a recipient list with SQLite and jq | [Payment reminder walkthrough](examples/reminders.md) |
+| Supply a sample log inside a multiline command | [Recorded grep walkthrough](examples/grep.md) |
 | Inspect the introductory greeting from CLI help | [Recorded greeting](examples/greeting.md) |
 | Find command syntax, exit statuses, paths and environment behavior | [Command reference](guides/reference.md) |
 | Read guides without a network connection | [Offline guides](guides/README.md) |
