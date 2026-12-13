@@ -134,6 +134,11 @@ impl Call {
         self.phase(if rejected { "rejected" } else { "routed" });
     }
 
+    pub fn interruption(&mut self, cause: &'static str, detail: &'static str) {
+        self.record["cause"] = json!(cause);
+        self.record["detail"] = json!(detail);
+    }
+
     pub fn phase(&mut self, event: &str) {
         self.record["event"] = json!(event);
         self.record["elapsed_ms"] = json!(self.started.elapsed().as_millis());

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Identify session expiry as `session_deadline` in the existing report field and interrupted call trace. [Trace details](docs/guides/sessions.md#reading-an-invocation-trace) distinguish host and client observations.
+
 ## 0.2.0 — 2026-12-13
 
 - Watch [three terminal demos](docs/demos/README.md) and try the [badge export](docs/examples/badges.md), a payment update and [eight sqlite-utils calls in one Python worker](examples/warm-sqlite-utils/README.md).

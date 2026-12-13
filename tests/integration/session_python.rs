@@ -426,3 +426,61 @@ fn open_input_author_fixture() {
     assert!(status.success());
     drop(input);
 }
+
+#[test]
+#[ignore = "requires a prepared Python runtime selected by MDRUN_PYTHON"]
+fn blocked_call_distinguishes_both_deadline_orders_from_an_early_disconnect() {
+    // Separate the two timers in the private client config so the event order
+    // is a fixture input, independent of scheduler and clock granularity.
+    let blocked = r#""$1" -c 'import json,os,time,pathlib,sys
+p=pathlib.Path(os.environ["MDRUN_SESSION"])
+c=json.loads(p.read_bytes())
+c["deadline_unix_ms"]=int(time.time()*1000)+int(sys.argv[1])
+p.write_text(json.dumps(c))' "$2" || exit 1
+sleep 10 | tool echo || true"#;
+    let disconnect = r#"tool gated_no_input &
+client=$!
+until grep -q accepted calls.jsonl; do sleep .02; done
+kill -KILL "$client"
+wait "$client" || true"#;
+    for (script, session_ms, client_ms, detail) in [
+        (blocked, 2000, "7000", "host_deadline"),
+        (blocked, 7000, "1000", "client_deadline"),
+        (disconnect, 7000, "7000", "client_disconnect"),
+    ] {
+        let f = Fixture::new();
+        let mut config = binding();
+        config["context"]["environment"]["PWD"] = json!(f.0);
+        config["warm_ignore_env"] = json!(["SHLVL", "_"]);
+        config["session_timeout_ms"] = json!(session_ms);
+        f.write("binding.json", serde_json::to_vec(&config).unwrap());
+        let python = config["worker_argv"][0].as_str().unwrap();
+        let output = f.run(
+            &["--require-warm", "--trace", "calls.jsonl"],
+            &["/bin/bash", "-c", script, "author", python, client_ms],
+        );
+        let report = f.report();
+        assert_eq!(output.status.code(), Some(1), "{detail}: {report}");
+        assert_eq!(report["warm_calls"], 1, "{detail}: {report}");
+        assert_eq!(report["cold_calls"], 0);
+        assert_eq!(report["cleanup"]["outcome"], "clean");
+        let trace = fs::read_to_string(f.0.join("calls.jsonl")).unwrap();
+        let last: Value = serde_json::from_str(trace.lines().last().unwrap()).unwrap();
+        assert_eq!(last["event"], "interrupted", "{trace}");
+        assert_eq!(last["last_phase"], "accepted", "{trace}");
+        assert_eq!(last["detail"], detail, "{trace}");
+        if detail == "client_disconnect" {
+            assert_eq!(
+                report["infrastructure_failure"],
+                "native client disconnected before release"
+            );
+            assert_eq!(last["cause"], "client_disconnect");
+        } else {
+            assert_eq!(
+                report["infrastructure_failure"], "session_deadline",
+                "{detail}: {report}"
+            );
+            assert_eq!(last["cause"], "session_deadline", "{trace}");
+        }
+    }
+}

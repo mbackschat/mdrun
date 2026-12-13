@@ -1030,3 +1030,24 @@ fn parity_author_fixture() {
         assert_eq!(status.code(), Some(expected_status), "status for {call}");
     }
 }
+
+#[test]
+fn session_expiry_and_shorter_worker_startup_budgets_are_distinct() {
+    for (mode, startup, session, expected) in [
+        ("cold", 5000, 900, "session_deadline"),
+        ("fast", 900, 5000, "worker startup deadline expired"),
+    ] {
+        let f = Fixture::new();
+        let config = json!({
+            "version":1,"name":"tool","artifact_id":"session-deadline-test",
+            "worker_argv":["/bin/sh","-c","sleep 10"],"cold_argv":["/bin/false"],
+            "startup_timeout_ms":startup,"session_timeout_ms":session,"cleanup_timeout_ms":2000
+        });
+        f.write("binding.json", serde_json::to_vec(&config).unwrap());
+        let output = f.run(&["--mode", mode], &["/bin/sleep", "10"]);
+        assert_eq!(output.status.code(), Some(1));
+        let report = f.report();
+        assert_eq!(report["infrastructure_failure"], expected, "{report}");
+        assert_eq!(report["cleanup"]["outcome"], "clean");
+    }
+}

@@ -67,6 +67,8 @@ A forwarded call attached to a terminal on stdin, stdout or stderr selects cold.
 
 Successful verification tells you that recorded output matched. The reports tell you how calls ran and whether cleanup succeeded. Inspect `outcome`, `infrastructure_failure` and `cleanup.outcome` before interpreting `warm_calls`, `cold_calls`, `cold_reasons` and `worker_starts`. Application statuses remain separate from session health: a shell that masks a failed forwarding client cannot turn a poisoned session into success. Unmeasured preparation time is reported as unavailable, not zero.
 
+When the session budget expires, `infrastructure_failure` is `session_deadline`. Check this value directly in the session report, including each document's session in a batch. Cleanup can extend the total time beyond the budget. A shorter worker startup timeout, an early client disconnect and a program that returns a timeout status are separate outcomes.
+
 When a forwarded stream fails, the host may receive `native_stdin_failed`, `native_stdout_failed` or `native_stderr_failed` in `infrastructure_failure`. If the connection fails first, the report can show only a transport error. Both outcomes fail the session.
 
 ## Independent documents
@@ -165,6 +167,8 @@ Each call has a one-based `ordinal` within its session. Match `session_id` and `
 | `returned` | The worker reported completion after reset, or the cold process exited and its group was cleaned up. |
 | `acknowledged`, `released` | The client acknowledged completion, then the host finished sending the final release. |
 | `interrupted` | An admitted call ended before final release. Inspect `last_phase` and the session report. |
+
+For a session timeout, the interrupted call has `cause` equal to `session_deadline`. Its `detail` identifies the observation that ended the call. Look for `host_deadline` or `client_deadline` for direct expiry, or `client_disconnect` or `client_transport` for a connection failure observed at expiry. A disconnect observed before expiry has `cause` equal to `client_disconnect`. Other interruptions can omit both fields.
 
 `elapsed_ms` is cumulative for that worker startup or call. Call time includes routing, execution, output delivery and release. While a call is stuck, look for its latest event. A killed host may leave only earlier records or a partial final line. Never retry a call on the strength of an incomplete trace.
 

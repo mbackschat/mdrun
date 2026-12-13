@@ -18,7 +18,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::broker::{CustodyAccess, ScopedCustody};
-use super::client::{ClientConfig, NativeRequest, Reply};
+use super::client::{CLIENT_DEADLINE, ClientConfig, NativeRequest, Reply};
 use super::config::{Binding, Connect, WorkerConfig, cleanup_grace};
 use super::context::{NativeContext, SESSION_ENV};
 use super::custody::{self, Custody, CustodyConfig, CustodyEvent, PayloadStatus, SpawnSpec};
@@ -516,6 +516,14 @@ impl State {
             CustodyEvent::Uncertain { reason, .. } => {
                 self.fail(format!("payload custody is uncertain: {reason}"));
             }
+            CustodyEvent::Fault { reason }
+                if matches!(
+                    reason.as_str(),
+                    "scope deadline expired" | "session deadline expired"
+                ) =>
+            {
+                self.fail(SESSION_DEADLINE)
+            }
             CustodyEvent::Fault { reason } => {
                 self.fail(format!("native custody infrastructure failure: {reason}"))
             }
@@ -625,12 +633,14 @@ impl PreparedSession {
                 "warm execution is required but the baseline requires cold execution".to_owned(),
             );
         }
+        // The client floors its clock to milliseconds. Round the absolute deadline
+        // up so a lost fault frame cannot turn rounding alone into an early EOF.
+        let budget = remaining(deadline)?;
         let deadline_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| "system clock precedes epoch")?
-            .as_millis()
-            .checked_add(u128::from(remaining(deadline)?.as_millis() as u64))
-            .and_then(|value| u64::try_from(value).ok())
+            .checked_add(budget)
+            .and_then(|time| u64::try_from(time.as_nanos().div_ceil(1_000_000)).ok())
             .ok_or("session deadline is not representable")?;
         let executable = std::env::current_exe()
             .map_err(|_| "cannot resolve native host executable".to_owned())?;
@@ -807,6 +817,7 @@ pub fn run_prepared(
     let mut worker = None;
     let mut starts = 0;
     let mut replay_started = None;
+    let mut active = None;
     let execution = (|| -> Result<(), String> {
         if baseline_cold.is_none() {
             let worker_listener = TcpListener::bind(("127.0.0.1", 0))
@@ -885,11 +896,34 @@ pub fn run_prepared(
             &mut custody,
             &mut state,
             &mut worker,
+            &mut active,
         )
     })();
+    let mut deadline_source = None;
     if let Err(reason) = execution {
-        state.fail(reason);
+        deadline_source = match reason.as_str() {
+            SESSION_DEADLINE => Some("host_deadline"),
+            CLIENT_DEADLINE => Some(CLIENT_DEADLINE),
+            DISCONNECT if Instant::now() >= deadline => Some("client_disconnect"),
+            CLIENT_TRANSPORT if Instant::now() >= deadline => Some("client_transport"),
+            _ => None,
+        };
+        let call = active.as_mut().and_then(|inv| inv.trace.as_mut());
+        if let Some(source) = deadline_source {
+            if let Some(call) = call {
+                call.interruption(SESSION_DEADLINE, source);
+            }
+            state.fail(SESSION_DEADLINE);
+        } else {
+            if reason == DISCONNECT
+                && let Some(call) = call
+            {
+                call.interruption("client_disconnect", "client_disconnect");
+            }
+            state.fail(reason);
+        }
     }
+    drop(active);
     if let Some(worker) = &worker {
         worker.close();
     }
@@ -926,7 +960,11 @@ pub fn run_prepared(
     });
     let mut diagnostics = Vec::new();
     if let Some(reason) = &state.infrastructure {
-        diagnostics.push(format!("mdrun: session infrastructure failure: {reason}"));
+        let message = match deadline_source {
+            Some(origin) => format!("session deadline expired ({origin})"),
+            None => reason.clone(),
+        };
+        diagnostics.push(format!("mdrun: session infrastructure failure: {message}"));
     }
     if directory.retained {
         diagnostics.push(format!(
@@ -955,12 +993,21 @@ fn start_worker(
     state: &mut State,
     wakeup: &Wakeup,
 ) -> Result<Worker, String> {
+    let startup_remaining = || {
+        remaining(deadline).map_err(|error| {
+            if deadline < session_deadline {
+                "worker startup deadline expired".to_owned()
+            } else {
+                error
+            }
+        })
+    };
     let mut data = None;
     let mut control = None;
     while data.is_none() || control.is_none() {
         wakeup.clear().map_err(|_| "coordinator wakeup failed")?;
         let mut progress = false;
-        remaining(deadline)?;
+        startup_remaining()?;
         if let Some(event) = custody
             .poll_event(Duration::ZERO)
             .map_err(|_| "worker startup custody control failed")?
@@ -977,7 +1024,7 @@ fn start_worker(
                 socket
                     .set_nonblocking(false)
                     .map_err(|_| "cannot configure worker socket")?;
-                let timeout = remaining(deadline)?;
+                let timeout = startup_remaining()?;
                 socket
                     .set_read_timeout(Some(timeout))
                     .map_err(|_| "cannot configure worker read deadline")?;
@@ -1034,7 +1081,7 @@ fn start_worker(
     };
     loop {
         wakeup.clear().map_err(|_| "coordinator wakeup failed")?;
-        remaining(deadline)?;
+        startup_remaining()?;
         if worker.control.frames.try_recv().is_ok() {
             return Err(CONTROL_ERROR.to_owned());
         }
@@ -1096,7 +1143,7 @@ fn wait_for_activity(
 ) -> Result<(), String> {
     wakeup
         .wait(
-            remaining(deadline)?,
+            deadline.saturating_duration_since(Instant::now()),
             listener.into_iter().chain(custody.descriptor()),
         )
         .map_err(|_| "cannot wait for coordinator activity")?;
@@ -1120,6 +1167,7 @@ fn coordinate(
     custody: &mut CustodyAccess,
     state: &mut State,
     worker: &mut Option<Worker>,
+    active: &mut Option<Invocation>,
 ) -> Result<(), String> {
     let Scope {
         trace,
@@ -1133,7 +1181,6 @@ fn coordinate(
         wakeup,
     } = scope;
     let mut handshakes = Handshake::new(wakeup.notifier());
-    let mut active: Option<Invocation> = None;
     let mut deferred: Option<Connection> = None;
     let mut seen = HashSet::new();
     let mut shutdown_deadline = None;
@@ -1156,7 +1203,7 @@ fn coordinate(
         if let Some(reason) = &state.infrastructure {
             return Err(reason.clone());
         }
-        progress |= finish_release(&mut active)?;
+        progress |= finish_release(active)?;
         if let Some(worker) = worker.as_mut() {
             progress |= worker.writer.flush(&mut worker.pending)?;
             match worker.control.frames.try_recv() {
@@ -1212,8 +1259,7 @@ fn coordinate(
                     result?
                 };
                 progress = true;
-                let Some(connection) = receive_admission(&active, &mut deferred, connection)?
-                else {
+                let Some(connection) = receive_admission(active, &mut deferred, connection)? else {
                     continue;
                 };
                 if !seen.insert(connection.request.request_id.clone()) {
@@ -1256,7 +1302,7 @@ fn coordinate(
                         argv,
                     });
                 }
-                active = Some(invocation);
+                *active = Some(invocation);
             }
         }
         let mut release = false;
@@ -1293,16 +1339,16 @@ fn coordinate(
                     Ok(Ok(None)) | Err(TryRecvError::Disconnected)
                         if matches!(invocation.phase, Phase::ClientRelease) => {}
                     Ok(Ok(None)) | Err(TryRecvError::Disconnected) => {
-                        return Err("native client disconnected before release".to_owned());
+                        return Err(DISCONNECT.to_owned());
                     }
-                    Ok(Err(_)) => return Err("native client transport failed".to_owned()),
+                    Ok(Err(_)) => return Err(CLIENT_TRANSPORT.to_owned()),
                     Err(TryRecvError::Empty) => {}
                 }
             }
             release = invocation.finish_delivery();
         }
         if release {
-            active = None;
+            *active = None;
             progress = true;
         }
         if state.author.clean
@@ -1446,7 +1492,10 @@ fn client_frame(
         Frame::Fault { reason, .. }
             if matches!(
                 reason.as_str(),
-                "native_stdin_failed" | "native_stdout_failed" | "native_stderr_failed"
+                CLIENT_DEADLINE
+                    | "native_stdin_failed"
+                    | "native_stdout_failed"
+                    | "native_stderr_failed"
             ) =>
         {
             Err(reason)
@@ -1598,13 +1647,16 @@ fn validate_request(request: &NativeRequest) -> Result<(), String> {
     Ok(())
 }
 
+const SESSION_DEADLINE: &str = "session_deadline";
+const CLIENT_TRANSPORT: &str = "native client transport failed";
+const DISCONNECT: &str = "native client disconnected before release";
 const CONTROL_ERROR: &str = "worker control channel fault or unexpected closure";
 
 fn remaining(deadline: Instant) -> Result<Duration, String> {
     deadline
         .checked_duration_since(Instant::now())
         .filter(|remaining| !remaining.is_zero())
-        .ok_or("session deadline expired".to_owned())
+        .ok_or_else(|| SESSION_DEADLINE.to_owned())
 }
 
 fn resolve(program: &OsStr, context: &NativeContext) -> Result<PathBuf, String> {

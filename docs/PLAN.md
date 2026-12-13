@@ -4,6 +4,10 @@ GitHub and Homebrew now publish [mdrun 0.2.0](https://github.com/mbackschat/mdru
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
+## Unreleased changes
+
+- [Session diagnostics](guides/sessions.md#reading-an-invocation-trace) distinguish session expiry from a disconnected client using the existing version-1 failure string. Private native fault reporting and optional trace details leave the SDK protocol and report schema intact.
+
 ## 0.2.0 changes
 
 - The [three terminal demos](demos/README.md) cover the sqlite-utils badge export, the payment notebook and [Python worker reuse](../examples/warm-sqlite-utils/README.md). Preserve executable examples and fixed playback timelines alongside the GIFs. [Hosted checks](plans/living-documentation.md) cover the underlying examples.

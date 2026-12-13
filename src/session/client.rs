@@ -101,6 +101,8 @@ fn validate_config(config: &ClientConfig) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) const CLIENT_DEADLINE: &str = "client_deadline";
+
 struct Deadline(Instant);
 
 impl Deadline {
@@ -120,19 +122,19 @@ impl Deadline {
             .ok_or_else(|| "invalid session deadline".to_owned())
     }
 
-    fn poll(&self, descriptors: &mut [libc::pollfd]) -> Result<(), String> {
+    fn poll(&self, descriptors: &mut [libc::pollfd]) -> Result<(), &'static str> {
         loop {
             let remaining = self
                 .0
                 .checked_duration_since(Instant::now())
-                .ok_or("session deadline expired")?;
+                .ok_or(CLIENT_DEADLINE)?;
             let timeout = remaining.as_millis().clamp(1, 50) as i32;
             if unsafe { libc::poll(descriptors.as_mut_ptr(), descriptors.len() as _, timeout) } >= 0
             {
                 return Ok(());
             }
             if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
-                return Err("cannot poll native session descriptors".to_owned());
+                return Err("cannot poll native session descriptors");
             }
         }
     }
@@ -462,6 +464,11 @@ fn descriptor_failure(
         2 => "native_stderr_failed",
         _ => unreachable!(),
     };
+    send_fault(stream, id, sending, reason);
+    reason.to_owned()
+}
+
+fn send_fault(stream: &mut UnixStream, id: &str, sending: &Option<Outbound>, reason: &str) {
     // Never splice a fault into a partial frame or wait on a congested peer.
     if sending.as_ref().is_none_or(|pending| pending.offset == 0)
         && let Ok(fault) = outbound(&Frame::Fault {
@@ -471,7 +478,6 @@ fn descriptor_failure(
     {
         let _ = stream.write(&fault.bytes);
     }
-    reason.to_owned()
 }
 
 fn status_frame(
@@ -585,7 +591,12 @@ fn forward(
                 libc::POLLOUT,
             ),
         ];
-        deadline.poll(&mut descriptors)?;
+        if let Err(reason) = deadline.poll(&mut descriptors) {
+            if reason == CLIENT_DEADLINE {
+                send_fault(stream, id, &sending, reason);
+            }
+            return Err(reason.to_owned());
+        }
         if output.is_some() && peer.closed()? {
             return Err("native session host disconnected".to_owned());
         }
