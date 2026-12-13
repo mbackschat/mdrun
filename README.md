@@ -254,13 +254,20 @@ mdrun is an independent project with no affiliation with or endorsement from Sho
 
 ## More ways to use executable Markdown
 
+### Show a reviewer what changed on screen
+
+In [Simon Willison’s form demo](https://github.com/simonw/showboat-demos/blob/main/rodney/README.md#form-interaction), you can see the empty form, the completed fields and the result after submission. His browser tool, Rodney, takes the screenshots. A separate command reads the confirmation text from the page.
+
+Use the same pattern with your browser tool of choice. [Attach the screenshots with `mdrun image`](docs/guides/documents.md#correct-an-entry-or-add-an-image) and record the command that reads the confirmation with `mdrun exec`. A reviewer can spot a clipped message in the picture. **`mdrun verify` checks the recorded text and skips image blocks.** It does not retake or compare screenshots.
+
+### Explore data and code
+
 | Task | What to capture |
 | --- | --- |
 | [Prepare a payment reminder list](docs/examples/reminders.md) | Check invoice totals, then turn the same query into one address per customer. This optional SQLite and jq walkthrough runs offline. |
 | [Test an API](https://simonwillison.net/guides/agentic-engineering-patterns/agentic-manual-testing/) | Send a request to a local test service, read the resource back and show how an invalid request fails. Select stable fields for replay. |
 | [Explain a codebase](https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/) | Extract short passages from the source alongside your explanation. Verification can flag a passage that changed. |
-| [Review a web interface](https://simonwillison.net/2026/feb/10/showboat-and-rodney/) | Use a browser tool to capture a screenshot after an interaction and [attach the image](docs/guides/documents.md#correct-an-entry-or-add-an-image) with `mdrun image`. |
-| [Share a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Record the query and its numbers, then attach a chart. Replay checks the recorded text. Images are illustrations. |
+| [Share a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Record the query and its numbers, then attach a chart so readers can see the trend. |
 
 ## Why I built mdrun
 
