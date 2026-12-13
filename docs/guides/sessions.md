@@ -59,6 +59,8 @@ mdrun verify demo.md --binding binding.json --mode cold --report cold.json
 
 The first requires every forwarded call to use the worker. `--require-warm` fails before executing a call that would need the cold route. The second explicitly uses the packaged launcher and starts no worker. Both still compare document output, but neither option alone proves full warm/cold equivalence: compare actual bytes, statuses and relevant file effects for your workload.
 
+Check that `warm_calls` matches the number of calls you intended to forward. With a binding named `mytool`, a shell block that runs `java -jar mytool.jar` bypasses the temporary `mytool` command. Verification can succeed with `--require-warm` and zero warm calls, even if a worker started.
+
 A forwarded call attached to a terminal on stdin, stdout or stderr selects cold. An interactive call can therefore fail `--require-warm` even when its arguments are otherwise eligible. The [cold route reasons](#cold-route-reasons) explain other causes.
 
 Successful verification tells you that recorded output matched. The reports tell you how calls ran and whether cleanup succeeded. Inspect `outcome`, `infrastructure_failure` and `cleanup.outcome` before interpreting `warm_calls`, `cold_calls`, `cold_reasons` and `worker_starts`. Application statuses remain separate from session health: a shell that masks a failed forwarding client cannot turn a poisoned session into success. Unmeasured preparation time is reported as unavailable, not zero.

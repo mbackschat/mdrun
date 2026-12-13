@@ -21,12 +21,15 @@ To try an example, run the individual document named in its instructions. This R
 | [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Does the production filter exclude a test beside the code it tests? | mdrun and LOCmetry |
 | [Keep a living notebook](#keep-a-living-notebook) | A customer pays. How much is still due, and who needs a reminder? | mdrun, SQLite and jq |
 | [Inspect a notebook](#inspect-a-notebook-with-mdrun) | Find and read a command without executing it | mdrun alone |
+| [Already using Showboat?](#already-using-showboat) | Replay an existing guide and see what mdrun adds | mdrun and the tools your guide calls |
 
 Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on its document format and [adds searchable commands, previews and parallel verification](#what-mdrun-adds-to-showboat). Optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk) let a CLI [reuse its startup work](#why-i-built-mdrun) across a walkthrough.
 
-[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Browse use cases](#what-can-you-do-with-mdrun) · [Try warm execution](#try-it-with-python) · [Example gallery](docs/examples/README.md) · [Documentation](docs/README.md)
+[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [More use cases](#more-use-cases) · [Try warm execution](#try-it-with-python) · [Example gallery](docs/examples/README.md) · [Documentation](docs/README.md)
 
-## Demonstrate a CLI feature
+## Use cases
+
+### Demonstrate a CLI feature
 
 [LOCmetry](https://github.com/mbackschat/locmetry) counts source lines by language and purpose. Imagine reviewing its `--table-purpose` option. A test file sits right beside the application code in `src/`. Does selecting `production` still leave the test out?
 
@@ -70,7 +73,7 @@ locmetry shop --no-user-config --tables-only --table-purpose production
 
 Read the **Code** column. The first table counts all three lines and splits them into one production line and two test lines. The second table contains just one line in one file. That’s the distinction the reviewer needed to see.
 
-### Try the CLI walkthrough
+#### Try the CLI walkthrough
 
 With [mdrun](#install-and-get-help) and [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your path, create the sample project in an empty directory. `package.json` identifies a JavaScript project. LOCmetry reads the files, so there’s no need to install JavaScript packages or run the test.
 
@@ -83,17 +86,19 @@ printf 'import { total } from "./cart.js";\ntest("total", () => expect(total(4, 
 
 `--no-user-config` ignores personal LOCmetry settings. `--tables-only` keeps dates and local paths out of the recording.
 
-### Verify the walkthrough
+#### Verify the walkthrough
 
-Save the Markdown above as **`tour.md`** alongside `shop/`. From the same directory, run the walkthrough.
+Save [the raw recording](docs/examples/locmetry.md?raw=true) as **`locmetry.md`** beside `shop/`, or copy the Markdown above into that file.
+
+**Verification runs the commands in the document.** Before running an unfamiliar walkthrough, [inspect it with `mdrun list` and `mdrun preview`](docs/guides/verification.md#inspect-before-running). The LOCmetry commands in this walkthrough only read the sample files. Run the walkthrough from the directory containing `locmetry.md`.
 
 ```sh
-mdrun verify tour.md
+mdrun verify locmetry.md
 ```
 
 **A match is quiet.** mdrun runs each `sh` block in a shell, compares its combined standard output and error with the following `output` block and exits with status `0` when both match.
 
-Change only `--table-purpose production` to `--table-purpose test` in `tour.md`. Run `mdrun verify tour.md` again. The file count stays at **one**, but the code count changes from **one to two**. mdrun reports the difference, exits with status `1` and leaves the document untouched.
+Change only `--table-purpose production` to `--table-purpose test` in `locmetry.md`. Run `mdrun verify locmetry.md` again. The file count stays at **one**, but the code count changes from **one to two**. mdrun reports the difference, exits with status `1` and leaves the document untouched.
 
 <details>
 <summary>See the actual mismatch for the filtered command</summary>
@@ -118,11 +123,11 @@ block 5:
 
 Restore `production` and verify again. The two files have different lengths precisely so a reviewer can tell which file the option selected.
 
-## Keep a living notebook
+### Keep a living notebook
 
 Ari has two unpaid invoices. Bea has paid. Cam has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
 
-The [payment notebook](docs/examples/reminders.md) reads [four example invoices and a query](docs/examples/invoices.sql) from `invoices.sql`. SQLite groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up.
+You can put your usual reporting command in a shell block. In this [payment notebook](docs/examples/reminders.md), SQLite reads [four invoices and a query](docs/examples/invoices.sql), groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up.
 
 ````markdown
 ```sh
@@ -151,15 +156,17 @@ cam@example.org
 
 Ari appears only once. The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file, so you can reproduce the analysis without a running database or a persistent interpreter.
 
-### Run the notebook
+#### Run the notebook
 
-Save [reminders.md](docs/examples/reminders.md) and [invoices.sql](docs/examples/invoices.sql) together in an empty directory. Use the raw files. With [mdrun](#install-and-get-help), the SQLite shell (`sqlite3` with JSON support) and `jq` on your path, run this from that directory. This example is independent of LOCmetry.
+You need only two files. Save the raw [reminders.md](docs/examples/reminders.md?raw=true) and [invoices.sql](docs/examples/invoices.sql?raw=true) together in an empty directory. Install [mdrun](#install-and-get-help), the SQLite shell (`sqlite3` with JSON support) and `jq`.
+
+[Inspect the notebook](#inspect-a-notebook-with-mdrun) and read the SQL before running it. Both commands use an in-memory database. From the directory containing the two files, run the notebook.
 
 ```sh
 mdrun verify reminders.md
 ```
 
-### Record a payment
+#### Record a payment
 
 Cam pays the outstanding 30. In your copy of `invoices.sql`, change `('cam@example.org', 30, 0)` to `('cam@example.org', 30, 1)`. The last field marks the invoice as paid. Leave the notebook alone and run `mdrun verify reminders.md` again.
 
@@ -187,7 +194,7 @@ ari@example.org
 ```
 ````
 
-### Review the evidence
+#### Review the evidence
 
 Before editing the candidate, run it against the updated invoices.
 
@@ -259,7 +266,7 @@ Your timestamp and document ID will differ. The commands and their results are t
 
 ## Inspect a notebook with mdrun
 
-A colleague sends you [reminders.md](docs/examples/reminders.md). You want to find the filter that selects addresses before running anything. Save the notebook and try this with just mdrun installed.
+A colleague sends you a notebook. You want to find the filter that selects addresses before running anything. Save [the raw notebook](docs/examples/reminders.md?raw=true) as `reminders.md` and try this with just mdrun installed.
 
 ```sh
 mdrun list reminders.md --filter=.email
@@ -306,7 +313,11 @@ The filter is on the second line. Use the block number from your inventory becau
 
 [Plan and review an agent’s walkthrough](docs/guides/authoring.md) or [check the recording in CI](docs/guides/verification.md#check-recordings-in-ci).
 
-## Replay an existing Showboat guide
+## Already using Showboat?
+
+Start with [one of your own recordings](docs/guides/showboat-migration.md#move-your-own-recordings). Keep the original inputs and tools, inspect the commands and run `mdrun verify` on a copy. Ordinary replay needs no conversion, SDK or Showboat installation.
+
+### Replay an existing Showboat guide
 
 [LOCmetry](https://github.com/mbackschat/locmetry) measures source code by language and purpose. Its [comparison walkthrough](https://github.com/mbackschat/locmetry/blob/v0.12.0/docs/cli/compare.md) asks a concrete question. If you add one line of TypeScript, where does the increase show up?
 
@@ -316,9 +327,9 @@ The original guide was recorded with **Showboat 0.6.1**. You can inspect and rep
 
 [Run the LOCmetry comparison and migrate your own Showboat guides](docs/guides/showboat-migration.md).
 
-## What mdrun adds to Showboat
+### What mdrun adds to Showboat
 
-Keep your existing Showboat documents. The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0.6.1 workflow. You can [refresh output in a separate copy](#record-a-payment) with `verify --output`, recover authoring commands with `extract` and send updates through `SHOWBOAT_REMOTE_URL`. Newly recorded documents identify mdrun. Its command-line parser, help and diagnostics differ from Showboat's.
+The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0.6.1 workflow. You can [refresh output in a separate copy](#record-a-payment) with `verify --output`, recover authoring commands with `extract` and send updates through `SHOWBOAT_REMOTE_URL`. Newly recorded documents identify mdrun. Its command-line parser, help and diagnostics differ from Showboat's.
 
 | When you want to… | What mdrun adds |
 | --- | --- |
@@ -330,7 +341,7 @@ Keep your existing Showboat documents. The seven [document commands](docs/plans/
 
 mdrun is an independent project with no affiliation with or endorsement from Showboat.
 
-## What can you do with mdrun?
+## More use cases
 
 Use the [CLI walkthrough](#demonstrate-a-cli-feature) to teach a feature, the [notebook](#keep-a-living-notebook) to explore a question, or the [review steps](#review-the-evidence) to check someone else’s work. A single document can serve all three purposes.
 
@@ -534,7 +545,9 @@ Or [download mdrun 0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.
 
 The standalone executable starts without Rust, Go, Java, Node, Python or Showboat. Your example commands still need their own tools and interpreters.
 
-For the notebook, Python and Gradle examples, [download and unpack the source](https://github.com/mbackschat/mdrun/archive/refs/heads/main.zip). To build your own executable, run this from the unpacked project root with Rust 1.98.1.
+The [CLI walkthrough](#try-the-cli-walkthrough) and [payment notebook](#run-the-notebook) link to their individual files. For the Python, Gradle and browser examples, [download and unpack the source](https://github.com/mbackschat/mdrun/archive/refs/heads/main.zip).
+
+To build your own executable, run this from the unpacked project root with Rust 1.98.1.
 
 ```sh
 cargo build --release --locked

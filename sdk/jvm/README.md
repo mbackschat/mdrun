@@ -6,6 +6,19 @@ When ordinary `mdrun verify` executes a Markdown block containing `java -jar /ab
 
 You supply the packaged CLI, the adapter and a binding JSON file identifying both launchers. The SDK supplies worker transport, borrowed request streams and a callback lifecycle. The native Rust host manages routing and process custody. Java and Jackson belong to the separately launched worker; starting the host and using ordinary document commands requires neither.
 
+## Which commands reach the worker?
+
+Suppose your [binding](../../docs/guides/sessions.md#what-you-prepare) names your command `mytool`. During a managed session mdrun puts a temporary launcher named `mytool` first on `PATH`. The shell command in your Markdown determines whether the call reaches it.
+
+| Command in the document | What happens with this binding |
+| --- | --- |
+| `java -jar /absolute/path/to/mytool.jar hello` | The shell finds `java` and starts a fresh JVM. The call bypasses `mytool`. |
+| `mytool hello` | The shell finds mdrun’s launcher. It forwards `hello` so the session can select the worker or the packaged CLI. |
+
+If the document already calls `mytool` through `PATH`, keep it unchanged. If it calls the jar directly, first provide a normal `mytool` launcher on `PATH` that runs the jar with the supplied arguments. Change the command in a copy of the document and check ordinary replay before enabling the binding. The [Gradle example](../../examples/gradle-jvm/README.md) shows how a packaged launcher and a development worker can share application code.
+
+**Check the call count.** `--require-warm` applies only to forwarded calls. A worker can start and receive zero calls if the document runs the jar directly. For two eligible `mytool hello` calls in one document, look for `warm_calls` of 2, `cold_calls` of 0 and `worker_starts` of 1 in the [session report](../../docs/guides/sessions.md#verify-and-inspect-the-route). Check the application statuses and cleanup as well.
+
 ## Prepare the SDK
 
 For consumer builds, use the [versioned SDK download and preparation guide](../../docs/sdk-distribution.md). The JVM archive already contains the prepared SDK and locked Jackson jars, POM, dependency provenance, licenses and hashes; a source checkout, Maven and a compiler are unnecessary to prepare that archive. A Java 21 runtime remains necessary to run a worker, and compiling your own adapter requires a Java 21 JDK. Pin the exact host/SDK version and archive digest in both local and CI builds.

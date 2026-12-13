@@ -398,7 +398,7 @@ fn readme_fragment(after: &str, fence: &str) -> &'static str {
         .0
 }
 
-fn readme_shell(fixture: &Fixture, section: &str) -> Output {
+fn readme_shell(fixture: &Fixture, section: &str, expected_status: i32) -> Output {
     let output = Command::new("/bin/sh")
         .args(["-eu", "-c", readme_fragment(section, "```sh")])
         .current_dir(&fixture.0)
@@ -406,11 +406,7 @@ fn readme_shell(fixture: &Fixture, section: &str) -> Output {
         .env("PATH", format!("{}:/usr/bin:/bin", fixture.0.display()))
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(output.status.code(), Some(expected_status), "{output:?}");
     output
 }
 
@@ -431,12 +427,13 @@ fn readme_examples_show_the_retained_commands_and_captures() {
         format!("{title}\n\n{content}"),
         format!(
             "{}\n",
-            readme_fragment("## Demonstrate a CLI feature", "````markdown")
+            readme_fragment("### Demonstrate a CLI feature", "````markdown")
         )
     );
     let excerpt = readme_fragment("## Record a walkthrough", "````markdown");
     assert!(TOUR.starts_with(&format!("{excerpt}\n")));
-    assert!(NOTEBOOK.contains(readme_fragment("## Keep a living notebook", "````markdown")));
+    let notebook = readme_fragment("### Keep a living notebook", "````markdown");
+    assert!(NOTEBOOK.contains(notebook));
     assert!(NOTEBOOK.contains("```output\n85\n```"));
     assert!(NOTEBOOK.contains("```output\nari@example.org\ncam@example.org\n```"));
 }
@@ -446,13 +443,13 @@ fn readme_finds_a_filter_on_the_second_line_without_the_notebook_tools() {
     let fixture = readme_fixture();
     fs::write(fixture.0.join("reminders.md"), NOTEBOOK).unwrap();
     let section = "## Inspect a notebook with mdrun";
-    let inventory = readme_shell(&fixture, section);
+    let inventory = readme_shell(&fixture, section, 0);
     assert_eq!(
         inventory.stdout,
         format!("{}\n", readme_fragment(section, "```text")).as_bytes()
     );
     assert!(String::from_utf8_lossy(&inventory.stdout).contains("block 5\t"));
-    let preview = readme_shell(&fixture, "mdrun list reminders.md --filter=.email");
+    let preview = readme_shell(&fixture, "mdrun list reminders.md --filter=.email", 0);
     assert_eq!(
         preview.stdout,
         format!(
@@ -474,11 +471,21 @@ fn readme_locmetry_distinguishes_production_from_colocated_tests() {
         .find(|p| p.is_file())
         .expect("locmetry on PATH");
     std::os::unix::fs::symlink(binary.canonicalize().unwrap(), fixture.0.join("locmetry")).unwrap();
-    readme_shell(&fixture, "### Try the CLI walkthrough");
-    fs::write(fixture.0.join("tour.md"), TOUR).unwrap();
-    let verified = readme_shell(&fixture, "### Verify the walkthrough");
+    readme_shell(&fixture, "#### Try the CLI walkthrough", 0);
+    let document = fixture.0.join("locmetry.md");
+    fs::write(&document, TOUR).unwrap();
+    let section = "#### Verify the walkthrough";
+    let verified = readme_shell(&fixture, section, 0);
     assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
-    let output = readme_shell(&fixture, "## Record a walkthrough");
+    let changed = TOUR.replace("--table-purpose production", "--table-purpose test");
+    fs::write(&document, &changed).unwrap();
+    let mismatch = readme_shell(&fixture, section, 1);
+    assert_eq!(
+        mismatch.stdout,
+        format!("{}\n", readme_fragment(section, "```text")).as_bytes()
+    );
+    assert_eq!(fs::read_to_string(&document).unwrap(), changed);
+    let output = readme_shell(&fixture, "## Record a walkthrough", 0);
     let table = String::from_utf8(output.stdout).unwrap();
     let counts: Vec<_> = table
         .lines()
@@ -532,7 +539,7 @@ fn readme_notebook_recalculates_both_answers_without_overwriting_the_original() 
     assert_eq!(mismatch.status.code(), Some(1));
     assert_eq!(
         mismatch.stdout,
-        format!("{}\n", readme_fragment("### Record a payment", "```text")).as_bytes()
+        format!("{}\n", readme_fragment("#### Record a payment", "```text")).as_bytes()
     );
     assert_eq!(fs::read_to_string(original).unwrap(), NOTEBOOK);
     let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
