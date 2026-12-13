@@ -12,6 +12,30 @@ The owner selected public GitHub hosting, MIT licensing, Homebrew and Linux pack
 | Reproduce a package as a maintainer | [Local build and packaging](#build-and-package-locally) |
 | Publish an authorized release | [Release gates](#before-the-first-release), then [publication and Homebrew](#publish-and-update-homebrew) |
 
+## Published 0.3.0 checkpoint
+
+GitHub published [0.3.0](https://github.com/mbackschat/mdrun/releases/tag/v0.3.0) on 2026-12-13 at 19:44:46 UTC from `c883d61c83a2e1987822784c517dd95acb191520`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49151591196), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49151591061) and the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49151590532) passed on attempt 1. The [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49152526668) passed on attempt 3 with the original deadlines and assertions.
+
+| Earlier check | Observed failure | Evidence limit |
+| --- | --- | --- |
+| Local macOS custody test | Rebinding the listener after the anchor exited returned `AddrInUse`. The focused test and full suite passed on retry. | No port owner was captured. |
+| [Tag attempt 1](https://github.com/mbackschat/mdrun/actions/runs/49152526668/attempts/1) | Linux x86_64 failed to rebind a test reservation during handoff. On macOS, the Java 25 malformed-frame test observed EOF before the expected fault for an empty request ID. | The fixture alone exercised the Linux bind. The JVM worker sends faults on a best-effort basis. Neither log establishes the cause. |
+| [Tag attempt 2](https://github.com/mbackschat/mdrun/actions/runs/49152526668/attempts/2) | The Linux x86_64 unread-stdout fixture recorded 694 ms of replay against a 500 ms document budget, `session_deadline` and clean cleanup. | The fixture missed its precondition for isolating publication. This does not explain the [historical timeout](PLAN.md#open-simplification-findings). |
+
+All 17 public files matched the tag workflow’s assembled files and GitHub’s SHA-256 digests. All 15 entries in `SHA256SUMS` passed. Each native archive matched its dry-run candidate across all 20 paths, permissions and file contents. All three executables fit the 8 MiB budget.
+
+| Target | Executable bytes | Archive bytes | Unpacked file bytes |
+| --- | ---: | ---: | ---: |
+| macOS arm64 | 4,400,720 | 2,612,530 | 22,859,131 |
+| Linux x86_64 | 5,141,424 | 2,855,896 | 23,599,835 |
+| Linux arm64 | 4,460,936 | 2,702,049 | 22,919,347 |
+
+Each native archive includes the license (1,073 bytes), crate notices (1,202,401 bytes) and toolchain notices (17,101,360 bytes). The JVM, Node and Python SDK archives are 600,964, 10,166 and 12,594 bytes respectively.
+
+The [published Homebrew formula](https://github.com/mbackschat/homebrew-tap/commit/8fbc26eaab0632ea65c08a3fdd05e7e78e5c3381) matches the release formula byte for byte. The candidate and public archives passed strict audit, installation, `brew test`, binary hash verification, checks for all three notices and 14 linked manuals, and removal in isolated macOS and Debian 12 arm64 installations. Both fetched the public release directly. Linux x86_64 passed strict formula audit and native package checks. Homebrew installation on x86_64 was not tested.
+
+The public `prepare_sdk.py --download` verified all three SDKs with Python 3.15. The assembled SDKs passed cold and required-warm consumer checks through the packaged host. Direct installation of the 13,705-byte wheel with `uv` 0.13.12 and Python 3.12 passed the same checks. Its SHA-256 is `0e92a59f490a0543b4cc515474f81a807b447bfb62ae2d1f05a2db02a5738a42`.
+
 ## Published 0.2.0 checkpoint
 
 GitHub published [0.2.0](https://github.com/mbackschat/mdrun/releases/tag/v0.2.0) on 2026-12-13 at 16:00:57 UTC from `6d6407143beec8ae0c9a2d837f28f47610fafc38`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49129907867), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49129907865), the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49129907340) and the [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49130698123) passed on their first attempts. The tag qualified the native runtimes, including Java 21 and 25, Showboat comparisons, Linux package installs and SDK consumers before publication.

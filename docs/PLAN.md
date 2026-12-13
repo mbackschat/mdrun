@@ -1,6 +1,6 @@
 # Implementation plan
 
-GitHub and Homebrew now publish [mdrun 0.2.0](https://github.com/mbackschat/mdrun/releases/tag/v0.2.0). [Distribution](distribution.md#published-020-checkpoint) records the exact revision, workflow results, installation checks and limits on direct downloads. The public version-1 contract remains frozen. The [historical timeout, remaining polling and structural debt](#open-simplification-findings) remain open.
+GitHub and Homebrew now publish [mdrun 0.3.0](https://github.com/mbackschat/mdrun/releases/tag/v0.3.0). [Distribution](distribution.md#published-030-checkpoint) records the exact revision, workflow results, installation checks and platform limits. The public version-1 contract remains frozen. The [historical timeout, remaining polling and structural debt](#open-simplification-findings) remain open.
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
