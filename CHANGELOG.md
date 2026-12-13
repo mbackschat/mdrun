@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-13
+
 - Fix a [JVM worker race](sdk/jvm/README.md#shutdown-and-limits) that could drop a protocol fault when the host replied immediately after a complete frame.
 
 ## 0.4.0 — 2026-12-13

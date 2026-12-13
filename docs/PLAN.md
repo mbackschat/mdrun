@@ -4,7 +4,7 @@ GitHub and Homebrew now publish [mdrun 0.4.0](https://github.com/mbackschat/mdru
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
-## Unreleased
+## 0.4.1 changes
 
 - [JVM fault delivery](../sdk/jvm/README.md#shutdown-and-limits) now checks whether a frame is partially written. [Post-release macOS CI on Java 25](https://github.com/mbackschat/mdrun/actions/runs/49167656472/attempts/1) saw EOF after a malformed argument. The [regression fixture](../tests/runtime/jvm/FaultBoundary.java) holds the sender lock after a complete frame and reproduces the lost fault independently of channel closure. The hosted log does not establish the thread schedule.
 
