@@ -4,7 +4,7 @@ Status: [0.1.0 is published](https://github.com/mbackschat/mdrun/releases/tag/v0
 
 Publication, 2026-11-16: the owner's instruction to release superseded the earlier stop-before-release boundary. GitHub published 0.1.0 at 21:21:07 UTC with seventeen assets after the exact-tag workflow passed on attempt 2. The first attempt could not allocate the macOS build runner; runtime and differential checks passed for the exact revision. The [Homebrew tap update](https://github.com/mbackschat/homebrew-tap/commit/8605f52) is published and matches the release formula. Public-URL Homebrew installation/test/audit, three notices, thirteen manuals and removal pass on macOS arm64. Native Debian 13 arm64 passes the same installed checks using a verified cache because container networking is unavailable; independently downloaded public payloads match the tested input. All fifteen public checksums, native payload comparisons, three public SDK archive consumers and the public `uv` wheel consumer pass. Linux x86_64 has native-package/runtime qualification and formula audit, without an actual Homebrew installation claim.
 
-## Unreleased changes
+## 0.2.0 release candidate
 
 - The [three terminal demos](demos/README.md) cover the sqlite-utils badge export, the payment notebook and [Python worker reuse](../examples/warm-sqlite-utils/README.md). Preserve executable examples and fixed playback timelines alongside the GIFs. Hosted checks remain pending.
 - [JVM runtime checks](distribution.md#how-maintainers-qualify-these-artifacts) are configured for Java 21 and 25 with one JDK 21 build per platform. Hosted qualification on Java 25 remains pending.

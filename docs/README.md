@@ -2,7 +2,7 @@
 
 Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). The [example gallery](examples/README.md) lists the tools, inputs and replay commands for each recording. The [offline guide index](guides/README.md) lists the three topics built into mdrun.
 
-Use the [released CLI](../README.md#install-and-get-help) to replay the gallery recordings. [Unreleased features](../CHANGELOG.md#unreleased) including `sync`, guide sections, match excerpts and tracing require a development build.
+Use the [released CLI](../README.md#install-and-get-help) to replay the gallery recordings.
 
 ## Write and check demonstrations
 
@@ -29,7 +29,7 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 | --- | --- |
 | Compare ordinary mdrun verification with warm Python reuse | [Runnable Python demo](examples/warm-python.md) |
 | Connect an application, run a session or verify documents in parallel | [Session guide](guides/sessions.md) |
-| Locate a slow or interrupted call (development build) | [Invocation trace](guides/sessions.md#reading-an-invocation-trace) |
+| Locate a slow or interrupted call | [Invocation trace](guides/sessions.md#reading-an-invocation-trace) |
 | Keep a Gradle worker out of a CLI distribution | [Gradle example](../examples/gradle-jvm/README.md) |
 | Write a Python worker adapter | [Python SDK](../sdk/python/README.md) |
 | Write a Node worker adapter | [Node SDK](../sdk/node/README.md) |

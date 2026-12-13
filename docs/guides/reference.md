@@ -11,7 +11,7 @@ An exit status answers a different question for recording, verification and mana
 | Successful help, version, guide, document editing, inventory or preview | `0` |
 | `verify`: recorded output matches | `0` |
 | `verify`: changed recorded output or execution/document error | `1` |
-| `sync` (development build) | `0` for success, `1` for errors or stale excerpts with `--check` |
+| `sync` | `0` for success, `1` for errors or stale excerpts with `--check` |
 | Invalid CLI usage | `2` from clap |
 | `exec` | Executed program's exit status; `255` for signal termination on supported Unix platforms |
 | `session` | Author's exit status, or `128 + signal` for a signalled author, when session health/cleanup succeeds; `1` for infrastructure or uncertain cleanup failure |

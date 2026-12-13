@@ -24,7 +24,7 @@ To try an example, run the individual document named in its instructions. This R
 | --- | --- | --- |
 | [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Can the badge printer get names and cities without email addresses? | mdrun and sqlite-utils |
 | [Keep a living notebook](#keep-a-living-notebook) | A customer pays. How much is still due, and who needs a reminder? | mdrun, SQLite and jq |
-| [Keep a README up to date](#keep-a-readme-up-to-date) | Does the page still show the reviewed example? | mdrun development build |
+| [Keep a README up to date](#keep-a-readme-up-to-date) | Does the page still show the reviewed example? | mdrun |
 | [Inspect a notebook](#inspect-a-notebook-with-mdrun) | Find and read a command without executing it | mdrun alone |
 | [Reuse Python startup](#try-it-with-python) | Can eight queries share one Python worker and still check every answer? | mdrun, Python, sqlite-utils and jq |
 
@@ -231,7 +231,7 @@ Want to ask a follow-up question? [Find customers who owe at least 50](docs/guid
 
 The [badge walkthrough](docs/examples/badges.md) belongs in a pull request and on this page. Copy it by hand and the next edit leaves two versions to maintain. Even if the walkthrough passes `mdrun verify`, the README could still show an obsolete option.
 
-**`sync` requires a [development build](#install-and-get-help).** Put one line where the example belongs in your README. The path starts at the page’s directory.
+Put one line where the example belongs in your README. The path starts at the page’s directory.
 
 ```markdown
 <!-- mdrun:include docs/examples/badges.md source -->
@@ -329,7 +329,7 @@ The filter is on the second line. Use the block number from your inventory becau
 
 > Start with `mdrun -h`. Use `mdrun COMMAND --help` for unfamiliar commands. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
 
-If the agent needs more detail, the [development build](#install-and-get-help) can read one offline section at a time. Use `mdrun guide documents --sections` to find an ID, then `mdrun guide documents --section ID`.
+If the agent needs more detail, mdrun can show one offline section at a time. Use `mdrun guide documents --sections` to find an ID, then `mdrun guide documents --section ID`.
 
 **For a living notebook**, give the agent a question and a repeatable data source.
 
@@ -360,7 +360,7 @@ The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0
 | When you want to… | What mdrun adds |
 | --- | --- |
 | Review a folder of walkthroughs before executing them | [Searchable command inventory and full source previews](docs/guides/documents.md#find-inspect-and-recreate), including JSON inventory for agents |
-| Publish a reviewed example in a README | [Local inclusions and a read-only freshness check](docs/guides/sync.md) in the development build |
+| Publish a reviewed example in a README | [Local inclusions and a read-only freshness check](docs/guides/sync.md) |
 | Find instructions without leaving the terminal | [Offline guides](docs/guides/README.md) and installed manuals |
 | Avoid paying for application startup on every call | [Managed sessions](docs/guides/sessions.md) with an adapter supplied by your application |
 | Check several independent guides together | [`verify-many`](docs/guides/sessions.md#independent-documents) runs documents in parallel with a shared binding, preserves result order and gives each warm document its own worker |
@@ -552,11 +552,6 @@ The build produces `target/release/mdrun`. To use it even with Homebrew’s vers
 | Look up a command's options | `mdrun verify --help` |
 | Read an offline guide | `mdrun guide documents`, `mdrun guide sessions` or `mdrun guide reference` |
 | Read the installed manuals | `man mdrun` or `man mdrun-verify` with packaged installs |
-
-**[Unreleased](CHANGELOG.md#unreleased)** features require a current source build.
-
-| Task | Command or option |
-| --- | --- |
 | Browse guide sections | `mdrun guide sessions --sections` |
 | Check the excerpts on this page | `mdrun sync README.md --check` from the project root |
 | Read one section | `mdrun guide sessions --section cold-route-reasons` |
@@ -575,7 +570,7 @@ See the [document guide](docs/guides/documents.md) for examples and the [referen
 | Include an image | `image FILE [INPUT]` | Copy an image beside the document and append its reference |
 | Undo the last entry | `pop FILE` | Remove the final note or code/output pair |
 | Check the recording | `verify FILE` | Replay and compare recorded output |
-| [Maintain a page](docs/guides/sync.md) | `sync FILE... [--check]` | Refresh excerpts or check for differences without writing (development build) |
+| [Maintain a page](docs/guides/sync.md) | `sync FILE... [--check]` | Refresh excerpts or check for differences without writing |
 | Recreate the authoring commands | `extract FILE` | Print a shell script to inspect before running |
 | Discover commands | `list FILE...` | Show an inventory, optionally filtered or JSON |
 | Inspect one command | `preview FILE BLOCK` | Print complete fenced source without execution |

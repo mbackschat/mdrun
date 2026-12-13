@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.mbackschat</groupId>
   <artifactId>mdrun-sdk</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <name>mdrun JVM SDK</name>
   <description>Cooperative JVM worker transport for mdrun experimental sessions.</description>
   <url>https://github.com/mbackschat/mdrun</url>
