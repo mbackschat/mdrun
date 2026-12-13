@@ -1,135 +1,120 @@
-pub const ROOT: &str = "Examples:
-  Record a command and check its output again:
-    mdrun init demo.md 'A repeatable greeting'
-    mdrun note demo.md 'This command prints a greeting.'
-    mdrun exec demo.md sh 'printf \"hello from mdrun\\n\"'
+pub const ROOT: &str = "Try it in an empty directory:
+    mdrun init demo.md 'Extract a filename from a path'
+    mdrun note demo.md 'Remove the directory and file extension.'
+    mdrun exec demo.md sh 'basename /reports/sales.csv .csv'
     mdrun verify demo.md
 
-Inspection:
-  list and preview read documents without executing their commands.
-  verify executes commands and compares recorded output; it does not undo effects.
+exec records 'sales'. No CSV file is needed. A match exits 0 silently.
+Open demo.md. Remove the last .csv argument and rerun mdrun verify demo.md.
+The diff shows 'sales' changing to 'sales.csv'. verify exits 1.
 
-For one command's syntax and examples, use mdrun COMMAND --help.
-For longer authoring workflows, use mdrun guide documents.
-For cooperative warm execution and binding requirements, use mdrun guide sessions.
-For exit statuses, files and environment, use mdrun guide reference.";
+Replay can change files. Inspect unfamiliar commands with list and preview.
+
+Learn more:
+  mdrun COMMAND --help            Syntax and examples
+  mdrun guide TOPIC --sections    List IDs for documents, sessions or reference
+  mdrun guide TOPIC --section ID  Read one section offline";
 
 pub const INIT: &str = "Example:
-  mdrun init demo.md 'A repeatable greeting'
+  mdrun init demo.md 'Extract a filename from a path'
 
-Creates Markdown with a title, UTC timestamp and mdrun provenance.
-The destination must not exist. Its parent directory must already exist.
-Next, use note for prose and exec to record a command with its real output.";
+Adds a title, UTC timestamp and unique ID. Refuses existing files.
+Add prose with note and record commands with exec.";
 
 pub const NOTE: &str = "Examples:
-  mdrun note demo.md 'Explain what the next command demonstrates.'
-  printf '%s\\n' 'A longer explanation.' | mdrun note demo.md
+  mdrun note demo.md 'Remove the directory and file extension.'
+  printf '%s\\n' 'Keep the original file.' | mdrun note demo.md
 
-Omit TEXT to read Markdown from stdin. The document must already exist.
-To undo the final entry, use mdrun pop demo.md.";
+Use mdrun pop demo.md to undo the last entry.";
 
 pub const EXEC: &str = "Examples:
-  mdrun exec demo.md sh 'printf \"hello\\n\"'
+  mdrun exec demo.md sh 'basename /reports/sales.csv .csv'
   mdrun exec demo.md python3 'print(2 + 2)'
-  mdrun exec demo.md sh 'node app.mjs'
 
-Runs LANG -c CODE. Omit CODE to read the source from stdin.
-The executed program reads EOF on stdin unless its code redirects input.
-stdout and stderr are captured together, printed, and appended to the document.
-Output is recorded even on failure; exec returns the program's exit status.
-Use pop to remove an unwanted final entry, then record its replacement.";
+The program reads EOF on stdin unless its code provides input.
+exec prints and records combined stdout and stderr, even on failure.
+It returns the program's exit status. Undo with mdrun pop demo.md.";
 
-pub const IMAGE: &str = "Examples (the image must exist):
+pub const IMAGE: &str = "Examples (screenshot.png must exist):
   mdrun image demo.md screenshot.png
   mdrun image demo.md '![Application screenshot](screenshot.png)'
 
-Copies PNG, JPG/JPEG, GIF or SVG beside the document with a generated filename.
-Image paths resolve from the caller's directory, independently of --workdir.
-Omit INPUT to read the path or Markdown image reference from stdin.
-Popping the entry removes its Markdown, but leaves the copied image file.";
+Copies PNG, JPG/JPEG, GIF or SVG beside the document with a generated name.
+The source path is relative to the caller's directory even with --workdir.
+Removing the entry with pop leaves the copied file in place.";
 
 pub const POP: &str = "Example:
   mdrun pop demo.md
 
-Removes the final note or code/output pair. Image entries are removed together;
-their copied files are retained. Earlier entries and unmanaged source remain.";
+Removes the final note, code/output pair or image entry. Copied images stay
+on disk. Earlier entries and unmanaged source remain intact.";
 
 pub const VERIFY: &str = "Examples:
   mdrun verify demo.md
   mdrun verify demo.md --output candidate.md
 
-Executes recognized code blocks, skips images, and compares recorded output.
-Exits 0 when output matches, or 1 on differences/errors. Application exit
-statuses are not compared. Blocks without captured output still execute.
-The input stays unchanged unless explicitly selected as --output.
-An output copy contains updated captures even when differences cause exit 1.
-Review the diff and candidate before replacing your original document.
+Replay skips images. Commands without recorded output still run.
+verify checks output only. Program exit codes can differ. Side effects persist.
+A match exits 0 silently. A mismatch prints a diff. Diffs and errors exit 1.
+--output writes updated captures even on a mismatch. Review the copy before
+replacing the original. Using the input path as --output updates it in place.
 
-With --binding, verification uses a cooperative managed session.
---require-warm rejects cold routing; --mode cold starts no worker.
-For binding preparation and report interpretation, use mdrun guide sessions.";
+With --binding, fast allows worker reuse and cold starts fresh processes.
+Check warm_calls in the report. --require-warm applies only to forwarded calls.
+See mdrun guide sessions --section what-you-prepare for setup.";
 
 pub const EXTRACT: &str = "Examples:
   mdrun extract demo.md
   mdrun extract demo.md --filename rebuilt.md > rebuild.sh
 
-Prints shell commands that would recreate the document; it executes nothing.
-Captured output is regenerated when you run those commands.
-Inspect the generated script before executing it.";
+extract prints commands without running them. Inspect the script before use.
+Running it executes the recorded commands again and captures fresh output.";
 
 pub const LIST: &str = "Examples:
   mdrun list demo.md
-  mdrun list demo.md --filter greeting --match-excerpt --json
+  mdrun list demo.md --filter basename --match-excerpt --json
 
-Searches filename, heading and complete command source with a case-sensitive
-literal substring. Includes unnamed commands and commands without output.
-JSON contains file, block, line, heading, interpreter and summary fields.
-With --match-excerpt, show a bounded source line for each filtered result.
-JSON adds match_excerpt with line, kind and text, or null for empty source.
-Use a returned block value with preview. Positions change when the file changes.
-No command, variable expansion or worker is started.";
+Filters are literal and case-sensitive. Commands without output are included.
+JSON includes file, block, line, heading, interpreter and summary.
+--match-excerpt adds match_excerpt (line, kind, text) or null for empty source.
+Pass block to preview. Edits can change block numbers.
+See mdrun guide documents --section find-inspect-and-recreate for fields.";
 
 pub const GUIDE: &str = "Examples:
+  mdrun guide documents --sections
+  mdrun guide documents --section first-recording
   mdrun guide sessions
-  mdrun guide sessions --sections
-  mdrun guide sessions --section cold-route-reasons
 
-Omit section options to read the complete topic. --sections prints the
-available identifiers and headings. Guides work offline; repository links
-point to the release tag for this mdrun version.";
+Omit section options to read the whole topic. Repository links point to
+the release tag for this version.";
 
-pub const PREVIEW: &str = "Workflow:
+pub const PREVIEW: &str = "Example with the document from mdrun --help:
   mdrun list demo.md --json
   mdrun preview demo.md 2
 
-Use a block value actually returned by list; 2 is illustrative.
-Prints the complete original fenced source, preserving spacing and line endings.
-BLOCK is a zero-based parser position, not an executable-only ordinal.
-The selected command is never executed.";
+Use the block number from list. Counting starts at zero and includes prose
+and output. The original fenced source keeps its spacing and line endings.";
 
-pub const SESSION: &str = "Example (requires a prepared cooperative binding):
+pub const SESSION: &str = "Example with a prepared binding and your author script:
   mdrun session --binding binding.json --report session.json -- sh author.sh
 
-Runs the author with a session-local PATH binding and at most one sequential worker.
-Fast mode uses warm execution only after eligibility and context checks.
-Cold mode invokes the packaged launcher without starting a worker.
-An accepted invocation is never retried cold. Infrastructure or cleanup failure
-fails the session even when the author masks a client error.
-Children must stay in their assigned process group; monitor mode (set -m),
-independent groups and daemonization are unsupported and not reliably detected.
-Read mdrun guide sessions when preparing an adapter or interpreting reports.";
+The session puts the bound command first on PATH. Eligible calls share at most
+one sequential worker. Cold mode uses the packaged launcher without a worker.
+Accepted calls are never retried. Infrastructure or cleanup failure fails the
+session even if the script hides an error.
+Keep children in their assigned process group. Job control (set -m), separate
+groups and daemonization are unsupported and may go undetected.
+For adapter setup, see mdrun guide sessions --section what-you-prepare.";
 
-pub const VERIFY_MANY: &str = "Example (requires a prepared binding and independent documents):
-  mdrun verify-many --binding binding.json --jobs 4 --report batch.json \\\n    -- first.md second.md
+pub const VERIFY_MANY: &str = "Example with a prepared binding and independent documents:
+  mdrun verify-many --binding binding.json --jobs 2 --report batch.json \\\n    -- first.md second.md
 
-Each admitted document has a separate session and at most one sequential worker.
-Slots include startup, replay and cleanup. A failure or output mismatch stops admission;
-already-started healthy documents finish within their deadlines.
-A batch custody failure can stop all sessions.
-Any declared resource makes effective concurrency 1 unless --share-resources
-permits sharing. The batch holds its exclusions across gaps between documents.
-stdin reads EOF. Output is spooled to disk without a byte quota and published in
-input order; a slow earlier document delays later output. Labels quote and escape
-filenames. Inputs are not updated.
-The report includes every requested document, including those not started.
-Cooperative process-group limits still apply; see mdrun guide sessions.";
+Each started document gets its own session and at most one worker.
+Slots include startup and cleanup. Failure stops new sessions. Healthy sessions
+finish within their deadlines unless batch custody fails. Reports include every
+requested document, even those skipped.
+Reserved resources limit concurrency to 1 unless you allow sharing. Reservations
+span the batch. Keep children in their assigned process group.
+stdin reads EOF. Recordings stay unchanged. Output spools to disk without a
+quota and prints in input order. Slow documents can delay later output.
+See mdrun guide sessions --section independent-documents.";

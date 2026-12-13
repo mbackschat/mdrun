@@ -9,6 +9,7 @@ Pick a question and open the recording to see the commands and their actual resu
 | How can a report lose a customer and still get the total right? | [SQL investigation and bar chart](investigation.md) | The same tools and invoices, plus sed. Run `mdrun --workdir docs/examples verify docs/examples/investigation.md`. |
 | Is the order ready? What if it does not exist? | [HTTP responses](orders/api.md) | Python 3 and curl. [Start the local server](orders/README.md#start-the-example-server). |
 | Can the pickup desk see both items? | [Browser walkthrough with screenshots](orders/browser.md) | The same server and Rodney. [Run the browser example](orders/README.md#run-the-browser-example). |
+| How does the last argument to `basename` change the result? | [Filename example from development help](basename.md) | A shell and `basename`. Run `mdrun verify docs/examples/basename.md`. [Try a mismatch](../guides/documents.md#check-changes-without-overwriting-evidence) in a copy. |
 | What does the smallest recording look like? | [Greeting](greeting.md) | A shell. Run `mdrun verify docs/examples/greeting.md`. |
 | How can a command supply its own sample log? | [Multiline input](grep.md) | A shell and grep. Run `mdrun verify docs/examples/grep.md`. |
 

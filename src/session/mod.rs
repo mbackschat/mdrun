@@ -24,16 +24,16 @@ pub struct Options {
     /// Prepared application binding manifest.
     #[arg(long)]
     pub binding: PathBuf,
-    /// Prefer eligible warm calls, or use only the packaged launcher.
-    #[arg(long, value_enum, default_value = "fast")]
+    /// fast allows reuse, cold starts fresh.
+    #[arg(long, value_enum, default_value = "fast", hide_possible_values = true)]
     pub mode: Mode,
-    /// Write a versioned execution report outside application output.
+    /// Write a JSON session report.
     #[arg(long)]
     pub report: Option<PathBuf>,
-    /// Stream invocation timings to a new private JSON Lines file.
+    /// Stream call timings to a new JSON Lines file.
     #[arg(long, value_name = "FILE")]
     pub trace: Option<PathBuf>,
-    /// Fail before executing calls that would use the cold launcher.
+    /// Reject forwarded calls that need a fresh process.
     #[arg(long)]
     pub require_warm: bool,
 }

@@ -1,16 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-note 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-note 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-note \- Append a Markdown note to a document
+mdrun\-note \- Append a Markdown note
 .SH SYNOPSIS
 \fBmdrun note\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> [\fITEXT\fR]
 .SH DESCRIPTION
-Append a Markdown note to a document
+Append a Markdown note
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -19,14 +19,13 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 Existing document to update
 .TP
 [\fITEXT\fR]
-Markdown text; read from stdin when omitted
+Markdown text (default: stdin)
 .SH EXTRA
 Examples:
-  mdrun note demo.md \*(AqExplain what the next command demonstrates.\*(Aq
-  printf \*(Aq%s\\n\*(Aq \*(AqA longer explanation.\*(Aq | mdrun note demo.md
+  mdrun note demo.md \*(AqRemove the directory and file extension.\*(Aq
+  printf \*(Aq%s\\n\*(Aq \*(AqKeep the original file.\*(Aq | mdrun note demo.md
 
-Omit TEXT to read Markdown from stdin. The document must already exist.
-To undo the final entry, use mdrun pop demo.md.
+Use mdrun pop demo.md to undo the last entry.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

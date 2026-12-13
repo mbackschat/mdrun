@@ -1,47 +1,37 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-verify-many 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-verify-many 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-verify\-many \- Verify independent documents with bounded cooperative sessions
+mdrun\-verify\-many \- Verify independent documents in parallel with a binding
 .SH SYNOPSIS
 \fBmdrun verify\-many\fR [\fB\-\-workdir\fR] [\fB\-\-jobs\fR] [\fB\-\-share\-resources\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fIFILE\fR>
 .SH DESCRIPTION
-Verify independent documents with bounded cooperative sessions
+Verify independent documents in parallel with a binding
 .SH OPTIONS
 .TP
 \fB\-\-binding\fR \fI<BINDING>\fR
 Prepared application binding shared by the batch
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-\-jobs\fR \fI<JOBS>\fR [default: 1]
-Maximum number of documents including startup and cleanup
+Maximum concurrent sessions
 .TP
 \fB\-\-share\-resources\fR
-Permit independent documents to share the binding\*(Aqs resource exclusions
+Allow sessions to share reserved resources
 .TP
 \fB\-\-mode\fR \fI<MODE>\fR [default: fast]
-Prefer eligible warm calls, or use only the packaged launcher
-.br
-
-.br
-\fIPossible values:\fR
-.RS 14
-.IP \(bu 2
-fast
-.IP \(bu 2
-cold
-.RE
+fast allows reuse, cold starts fresh
 .TP
 \fB\-\-report\fR \fI<REPORT>\fR
-Write an aggregate report outside recorded document output
+Write a JSON batch report
 .TP
 \fB\-\-trace\fR \fI<FILE>\fR
-Stream timings for all documents to a new private JSON Lines file
+Stream call timings to a new JSON Lines file
 .TP
 \fB\-\-require\-warm\fR
-Reject calls that cannot execute warm
+Reject forwarded calls that need a fresh process
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -49,21 +39,19 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 <\fIFILE\fR>
 Documents to verify, in input order
 .SH EXTRA
-Example (requires a prepared binding and independent documents):
-  mdrun verify\-many \-\-binding binding.json \-\-jobs 4 \-\-report batch.json \\
+Example with a prepared binding and independent documents:
+  mdrun verify\-many \-\-binding binding.json \-\-jobs 2 \-\-report batch.json \\
     \-\- first.md second.md
 
-Each admitted document has a separate session and at most one sequential worker.
-Slots include startup, replay and cleanup. A failure or output mismatch stops admission;
-already\-started healthy documents finish within their deadlines.
-A batch custody failure can stop all sessions.
-Any declared resource makes effective concurrency 1 unless \-\-share\-resources
-permits sharing. The batch holds its exclusions across gaps between documents.
-stdin reads EOF. Output is spooled to disk without a byte quota and published in
-input order; a slow earlier document delays later output. Labels quote and escape
-filenames. Inputs are not updated.
-The report includes every requested document, including those not started.
-Cooperative process\-group limits still apply; see mdrun guide sessions.
+Each started document gets its own session and at most one worker.
+Slots include startup and cleanup. Failure stops new sessions. Healthy sessions
+finish within their deadlines unless batch custody fails. Reports include every
+requested document, even those skipped.
+Reserved resources limit concurrency to 1 unless you allow sharing. Reservations
+span the batch. Keep children in their assigned process group.
+stdin reads EOF. Recordings stay unchanged. Output spools to disk without a
+quota and prints in input order. Slow documents can delay later output.
+See mdrun guide sessions \-\-section independent\-documents.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

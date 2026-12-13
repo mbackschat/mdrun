@@ -12,9 +12,9 @@ const GUIDE_BASE: &str = concat!(
 pub enum Topic {
     /// Create, inspect, correct and verify executable Markdown.
     Documents,
-    /// Reuse a qualified application and interpret routing and cleanup.
+    /// Reuse an application and check routing and cleanup.
     Sessions,
-    /// Exit statuses, streams, paths, environment and remote delivery.
+    /// Exit codes, I/O, paths, environment and remote delivery.
     Reference,
 }
 

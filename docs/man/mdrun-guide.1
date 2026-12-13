@@ -1,19 +1,19 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-guide 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-guide 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-guide \- Read a focused guide offline, or list the available topics
+mdrun\-guide \- Read offline guides
 .SH SYNOPSIS
 \fBmdrun guide\fR [\fB\-\-sections\fR] [\fB\-\-workdir\fR] [\fB\-\-section\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fITOPIC\fR]
 .SH DESCRIPTION
-Read a focused guide offline, or list the available topics
+Read offline guides
 .SH OPTIONS
 .TP
 \fB\-\-sections\fR
-List this topic\*(Aqs section identifiers and headings
+List section IDs and headings
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-\-section\fR \fI<ID>\fR
 Print a single section of this topic
@@ -22,7 +22,7 @@ Print a single section of this topic
 Print help (see a summary with \*(Aq\-h\*(Aq)
 .TP
 [\fITOPIC\fR]
-Workflow or reference topic; omit to list guides
+Omit to list topics
 .br
 
 .br
@@ -31,19 +31,18 @@ Workflow or reference topic; omit to list guides
 .IP \(bu 2
 documents: Create, inspect, correct and verify executable Markdown
 .IP \(bu 2
-sessions: Reuse a qualified application and interpret routing and cleanup
+sessions: Reuse an application and check routing and cleanup
 .IP \(bu 2
-reference: Exit statuses, streams, paths, environment and remote delivery
+reference: Exit codes, I/O, paths, environment and remote delivery
 .RE
 .SH EXTRA
 Examples:
+  mdrun guide documents \-\-sections
+  mdrun guide documents \-\-section first\-recording
   mdrun guide sessions
-  mdrun guide sessions \-\-sections
-  mdrun guide sessions \-\-section cold\-route\-reasons
 
-Omit section options to read the complete topic. \-\-sections prints the
-available identifiers and headings. Guides work offline; repository links
-point to the release tag for this mdrun version.
+Omit section options to read the whole topic. Repository links point to
+the release tag for this version.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

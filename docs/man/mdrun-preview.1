@@ -1,16 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-preview 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-preview 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-preview \- Print one executable block\*(Aqs complete fenced source without running it
+mdrun\-preview \- Show a command by block number without running it
 .SH SYNOPSIS
 \fBmdrun preview\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> <\fIBLOCK\fR>
 .SH DESCRIPTION
-Print one executable block\*(Aqs complete fenced source without running it
+Show a command by block number without running it
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -19,16 +19,14 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 Document to inspect
 .TP
 <\fIBLOCK\fR>
-Zero\-based parsed\-block index, identical to verify\*(Aqs block positions
+Block number from list
 .SH EXTRA
-Workflow:
+Example with the document from mdrun \-\-help:
   mdrun list demo.md \-\-json
   mdrun preview demo.md 2
 
-Use a block value actually returned by list; 2 is illustrative.
-Prints the complete original fenced source, preserving spacing and line endings.
-BLOCK is a zero\-based parser position, not an executable\-only ordinal.
-The selected command is never executed.
+Use the block number from list. Counting starts at zero and includes prose
+and output. The original fenced source keeps its spacing and line endings.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

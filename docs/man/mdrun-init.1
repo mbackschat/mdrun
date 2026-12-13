@@ -1,32 +1,31 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-init 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-init 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-init \- Create a document with a title, timestamp, and unique identifier
+mdrun\-init \- Create a new Markdown document
 .SH SYNOPSIS
 \fBmdrun init\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> <\fITITLE\fR>
 .SH DESCRIPTION
-Create a document with a title, timestamp, and unique identifier
+Create a new Markdown document
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
 .TP
 <\fIFILE\fR>
-Document to create; the file must not already exist
+New file in an existing directory
 .TP
 <\fITITLE\fR>
 Title for the new document
 .SH EXTRA
 Example:
-  mdrun init demo.md \*(AqA repeatable greeting\*(Aq
+  mdrun init demo.md \*(AqExtract a filename from a path\*(Aq
 
-Creates Markdown with a title, UTC timestamp and mdrun provenance.
-The destination must not exist. Its parent directory must already exist.
-Next, use note for prose and exec to record a command with its real output.
+Adds a title, UTC timestamp and unique ID. Refuses existing files.
+Add prose with note and record commands with exec.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

@@ -1,16 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-image 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-image 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-image \- Copy an image and append its Markdown reference
+mdrun\-image \- Copy and embed an image
 .SH SYNOPSIS
 \fBmdrun image\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> [\fIINPUT\fR]
 .SH DESCRIPTION
-Copy an image and append its Markdown reference
+Copy and embed an image
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -19,16 +19,15 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 Existing document to update
 .TP
 [\fIINPUT\fR]
-Image path or ![alt](path) reference; read from stdin when omitted
+Image path or ![alt](path) (default: stdin)
 .SH EXTRA
-Examples (the image must exist):
+Examples (screenshot.png must exist):
   mdrun image demo.md screenshot.png
   mdrun image demo.md \*(Aq![Application screenshot](screenshot.png)\*(Aq
 
-Copies PNG, JPG/JPEG, GIF or SVG beside the document with a generated filename.
-Image paths resolve from the caller\*(Aqs directory, independently of \-\-workdir.
-Omit INPUT to read the path or Markdown image reference from stdin.
-Popping the entry removes its Markdown, but leaves the copied image file.
+Copies PNG, JPG/JPEG, GIF or SVG beside the document with a generated name.
+The source path is relative to the caller\*(Aqs directory even with \-\-workdir.
+Removing the entry with pop leaves the copied file in place.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

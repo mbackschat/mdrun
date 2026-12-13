@@ -4,18 +4,16 @@ use std::path::PathBuf;
 
 mod help;
 
-/// Create, run, and verify executable Markdown documents.
-///
-/// Documents combine Markdown notes, executable code, and recorded output.
-/// Omit note text, command code, or image input to read it from stdin.
+const MANAGED: &str = "Managed execution (requires --binding)";
+
 #[derive(Debug, Parser)]
 #[command(
     version,
-    about = "Create, run, and verify executable Markdown documents.",
+    about = "Record commands and output in executable Markdown. Replay to catch changes.",
     after_long_help = help::ROOT
 )]
 pub struct Cli {
-    /// Execute code in DIR while resolving document paths from the current directory.
+    /// Run code in DIR. Document paths use the original cwd.
     #[arg(long, global = true, value_name = "DIR")]
     pub workdir: Option<PathBuf>,
 
@@ -25,77 +23,77 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Create a document with a title, timestamp, and unique identifier.
+    /// Create a new Markdown document.
     #[command(after_long_help = help::INIT)]
     Init {
-        /// Document to create; the file must not already exist.
+        /// New file in an existing directory.
         file: PathBuf,
         /// Title for the new document.
         title: OsString,
     },
 
-    /// Append a Markdown note to a document.
+    /// Append a Markdown note.
     #[command(after_long_help = help::NOTE)]
     Note {
         /// Existing document to update.
         file: PathBuf,
-        /// Markdown text; read from stdin when omitted.
+        /// Markdown text (default: stdin).
         text: Option<OsString>,
     },
 
-    /// Execute code and append its combined stdout and stderr.
+    /// Run code and append it with its output.
     #[command(after_long_help = help::EXEC)]
     Exec {
         /// Existing document to update.
         file: PathBuf,
-        /// Interpreter executable, invoked with -c and the code.
+        /// Interpreter invoked as LANG -c CODE.
         lang: OsString,
-        /// Code to execute; read from stdin when omitted.
+        /// Code to run (default: stdin).
         code: Option<OsString>,
     },
 
-    /// Copy an image and append its Markdown reference.
+    /// Copy and embed an image.
     #[command(after_long_help = help::IMAGE)]
     Image {
         /// Existing document to update.
         file: PathBuf,
-        /// Image path or ![alt](path) reference; read from stdin when omitted.
+        /// Image path or ![alt](path) (default: stdin).
         input: Option<OsString>,
     },
 
-    /// Remove the most recent note or code/output pair.
+    /// Remove the last entry.
     #[command(after_long_help = help::POP)]
     Pop {
         /// Existing document to update.
         file: PathBuf,
     },
 
-    /// Replay executable blocks and report changed output.
+    /// Rerun commands and compare recorded output.
     #[command(after_long_help = help::VERIFY)]
     Verify {
         /// Document to replay.
         file: PathBuf,
-        /// Write a copy with updated output to FILE.
+        /// Write updated captures to FILE.
         #[arg(long, value_name = "FILE")]
         output: Option<PathBuf>,
-        /// Verify through a prepared cooperative application binding.
-        #[arg(long)]
+        /// Use a prepared application binding.
+        #[arg(help_heading = MANAGED, long, value_name = "FILE")]
         binding: Option<PathBuf>,
-        /// Select warm eligibility or the independent packaged launcher.
-        #[arg(long, value_enum, requires = "binding")]
+        /// Mode (default: fast).
+        #[arg(help_heading = MANAGED, long, value_enum, requires = "binding")]
         mode: Option<crate::session::Mode>,
-        /// Write a versioned session report outside recorded output.
-        #[arg(long, requires = "binding")]
+        /// Write a JSON session report.
+        #[arg(help_heading = MANAGED, long, requires = "binding", value_name = "FILE")]
         report: Option<PathBuf>,
-        /// Stream invocation timings to a new private JSON Lines file.
-        #[arg(long, requires = "binding", value_name = "FILE")]
+        /// Stream call timings to a new JSON Lines file.
+        #[arg(help_heading = MANAGED, long, requires = "binding", value_name = "FILE")]
         trace: Option<PathBuf>,
-        /// Reject calls that cannot execute warm.
-        #[arg(long, requires = "binding")]
+        /// Reject forwarded calls that need a fresh process.
+        #[arg(help_heading = MANAGED, long, requires = "binding")]
         require_warm: bool,
     },
 
-    /// Verify independent documents with bounded cooperative sessions.
+    /// Verify independent documents in parallel with a binding.
     #[command(after_long_help = help::VERIFY_MANY)]
     VerifyMany {
         #[command(flatten)]
@@ -105,59 +103,59 @@ pub enum Command {
         files: Vec<PathBuf>,
     },
 
-    /// Print shell commands that recreate a document.
+    /// Print a script to recreate a document.
     #[command(after_long_help = help::EXTRACT)]
     Extract {
         /// Document to extract.
         file: PathBuf,
-        /// Use NAME as the document path in the extracted commands.
+        /// Document path in the generated script.
         #[arg(long, value_name = "NAME")]
         filename: Option<OsString>,
     },
 
-    /// List executable blocks without running commands.
+    /// Find commands without running them.
     #[command(after_long_help = help::LIST)]
     List {
         /// Documents to inspect, in inventory order.
         #[arg(required = true, num_args = 1.., value_name = "FILE")]
         files: Vec<PathBuf>,
-        /// Case-sensitive literal substring of file, heading, or complete command text.
+        /// Match text in filenames, headings or full commands.
         #[arg(long, value_name = "TEXT")]
         filter: Option<String>,
-        /// Include a short matching command line or source preview.
+        /// Show the matching line or preview (needs --filter).
         #[arg(long, requires = "filter")]
         match_excerpt: bool,
-        /// Emit a JSON array instead of readable inventory rows.
+        /// Print a JSON array.
         #[arg(long)]
         json: bool,
     },
 
-    /// Print one executable block's complete fenced source without running it.
+    /// Show a command by block number without running it.
     #[command(after_long_help = help::PREVIEW)]
     Preview {
         /// Document to inspect.
         file: PathBuf,
-        /// Zero-based parsed-block index, identical to verify's block positions.
+        /// Block number from list.
         block: usize,
     },
 
-    /// Run an author command with one managed application binding.
+    /// Run a command with a reusable application worker.
     #[command(after_long_help = help::SESSION)]
     Session {
         #[command(flatten)]
         options: crate::session::Options,
-        /// Command and arguments to execute within the managed session.
+        /// Command and arguments to run in the session.
         #[arg(last = true, required = true)]
         command: Vec<OsString>,
     },
 
-    /// Read a focused guide offline, or list the available topics.
+    /// Read offline guides.
     #[command(after_long_help = help::GUIDE)]
     Guide {
-        /// Workflow or reference topic; omit to list guides.
+        /// Omit to list topics.
         #[arg(value_enum)]
         topic: Option<crate::guides::Topic>,
-        /// List this topic's section identifiers and headings.
+        /// List section IDs and headings.
         #[arg(long, requires = "topic", conflicts_with = "section")]
         sections: bool,
         /// Print a single section of this topic.

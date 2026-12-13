@@ -1,59 +1,48 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-session 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-session 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-session \- Run an author command with one managed application binding
+mdrun\-session \- Run a command with a reusable application worker
 .SH SYNOPSIS
 \fBmdrun session\fR [\fB\-\-workdir\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fICOMMAND\fR>
 .SH DESCRIPTION
-Run an author command with one managed application binding
+Run a command with a reusable application worker
 .SH OPTIONS
 .TP
 \fB\-\-binding\fR \fI<BINDING>\fR
 Prepared application binding manifest
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-\-mode\fR \fI<MODE>\fR [default: fast]
-Prefer eligible warm calls, or use only the packaged launcher
-.br
-
-.br
-\fIPossible values:\fR
-.RS 14
-.IP \(bu 2
-fast
-.IP \(bu 2
-cold
-.RE
+fast allows reuse, cold starts fresh
 .TP
 \fB\-\-report\fR \fI<REPORT>\fR
-Write a versioned execution report outside application output
+Write a JSON session report
 .TP
 \fB\-\-trace\fR \fI<FILE>\fR
-Stream invocation timings to a new private JSON Lines file
+Stream call timings to a new JSON Lines file
 .TP
 \fB\-\-require\-warm\fR
-Fail before executing calls that would use the cold launcher
+Reject forwarded calls that need a fresh process
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
 .TP
 <\fICOMMAND\fR>
-Command and arguments to execute within the managed session
+Command and arguments to run in the session
 .SH EXTRA
-Example (requires a prepared cooperative binding):
+Example with a prepared binding and your author script:
   mdrun session \-\-binding binding.json \-\-report session.json \-\- sh author.sh
 
-Runs the author with a session\-local PATH binding and at most one sequential worker.
-Fast mode uses warm execution only after eligibility and context checks.
-Cold mode invokes the packaged launcher without starting a worker.
-An accepted invocation is never retried cold. Infrastructure or cleanup failure
-fails the session even when the author masks a client error.
-Children must stay in their assigned process group; monitor mode (set \-m),
-independent groups and daemonization are unsupported and not reliably detected.
-Read mdrun guide sessions when preparing an adapter or interpreting reports.
+The session puts the bound command first on PATH. Eligible calls share at most
+one sequential worker. Cold mode uses the packaged launcher without a worker.
+Accepted calls are never retried. Infrastructure or cleanup failure fails the
+session even if the script hides an error.
+Keep children in their assigned process group. Job control (set \-m), separate
+groups and daemonization are unsupported and may go undetected.
+For adapter setup, see mdrun guide sessions \-\-section what\-you\-prepare.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

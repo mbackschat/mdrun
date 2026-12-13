@@ -1,16 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-exec 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-exec 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-exec \- Execute code and append its combined stdout and stderr
+mdrun\-exec \- Run code and append it with its output
 .SH SYNOPSIS
 \fBmdrun exec\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> <\fILANG\fR> [\fICODE\fR]
 .SH DESCRIPTION
-Execute code and append its combined stdout and stderr
+Run code and append it with its output
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -19,21 +19,18 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 Existing document to update
 .TP
 <\fILANG\fR>
-Interpreter executable, invoked with \-c and the code
+Interpreter invoked as LANG \-c CODE
 .TP
 [\fICODE\fR]
-Code to execute; read from stdin when omitted
+Code to run (default: stdin)
 .SH EXTRA
 Examples:
-  mdrun exec demo.md sh \*(Aqprintf "hello\\n"\*(Aq
+  mdrun exec demo.md sh \*(Aqbasename /reports/sales.csv .csv\*(Aq
   mdrun exec demo.md python3 \*(Aqprint(2 + 2)\*(Aq
-  mdrun exec demo.md sh \*(Aqnode app.mjs\*(Aq
 
-Runs LANG \-c CODE. Omit CODE to read the source from stdin.
-The executed program reads EOF on stdin unless its code redirects input.
-stdout and stderr are captured together, printed, and appended to the document.
-Output is recorded even on failure; exec returns the program\*(Aqs exit status.
-Use pop to remove an unwanted final entry, then record its replacement.
+The program reads EOF on stdin unless its code provides input.
+exec prints and records combined stdout and stderr, even on failure.
+It returns the program\*(Aqs exit status. Undo with mdrun pop demo.md.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

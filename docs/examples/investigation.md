@@ -1,7 +1,7 @@
 # The total is right. Why is a reminder missing?
 
-*2026-12-13T11:34:47Z by mdrun 0.1.0*
-<!-- mdrun-id: bc3f8593-018e-4a90-87a2-397c7a60a7ba -->
+*2026-12-13T12:05:38Z by mdrun 0.1.0*
+<!-- mdrun-id: 7ea804ed-59a1-4b0f-82bd-961fdab9a5c4 -->
 
 Reproduce this with `mdrun verify investigation.md` beside the original [invoices.sql](invoices.sql). Use the SQLite shell with JSON support, jq and sed. The [payment notebook](reminders.md) says two customers owe 85 in total. A report that checks only the sum can miss a customer.
 
@@ -56,8 +56,8 @@ sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
 ```
 
 ```output
-ari@example.org	███████████	55
-cam@example.org	██████	30
+alice@example.org	███████████	55
+martin@example.org	██████	30
 ```
 
-Ari’s 40 and 15 become one balance of 55. Cam accounts for the remaining 30. Bea’s paid invoice is absent. This checks who receives a reminder as well as how much is owed.
+Alice’s 40 and 15 become one balance of 55. Martin accounts for the remaining 30. Bob’s paid invoice is absent. This checks who receives a reminder as well as how much is owed.

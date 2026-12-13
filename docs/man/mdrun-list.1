@@ -1,25 +1,25 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-list 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-list 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-list \- List executable blocks without running commands
+mdrun\-list \- Find commands without running them
 .SH SYNOPSIS
 \fBmdrun list\fR [\fB\-\-filter\fR] [\fB\-\-workdir\fR] [\fB\-\-match\-excerpt\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
-List executable blocks without running commands
+Find commands without running them
 .SH OPTIONS
 .TP
 \fB\-\-filter\fR \fI<TEXT>\fR
-Case\-sensitive literal substring of file, heading, or complete command text
+Match text in filenames, headings or full commands
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-\-match\-excerpt\fR
-Include a short matching command line or source preview
+Show the matching line or preview (needs \-\-filter)
 .TP
 \fB\-\-json\fR
-Emit a JSON array instead of readable inventory rows
+Print a JSON array
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -29,15 +29,13 @@ Documents to inspect, in inventory order
 .SH EXTRA
 Examples:
   mdrun list demo.md
-  mdrun list demo.md \-\-filter greeting \-\-match\-excerpt \-\-json
+  mdrun list demo.md \-\-filter basename \-\-match\-excerpt \-\-json
 
-Searches filename, heading and complete command source with a case\-sensitive
-literal substring. Includes unnamed commands and commands without output.
-JSON contains file, block, line, heading, interpreter and summary fields.
-With \-\-match\-excerpt, show a bounded source line for each filtered result.
-JSON adds match_excerpt with line, kind and text, or null for empty source.
-Use a returned block value with preview. Positions change when the file changes.
-No command, variable expansion or worker is started.
+Filters are literal and case\-sensitive. Commands without output are included.
+JSON includes file, block, line, heading, interpreter and summary.
+\-\-match\-excerpt adds match_excerpt (line, kind, text) or null for empty source.
+Pass block to preview. Edits can change block numbers.
+See mdrun guide documents \-\-section find\-inspect\-and\-recreate for fields.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

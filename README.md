@@ -125,7 +125,7 @@ Restore `production` and verify again. The two files have different lengths prec
 
 ### Keep a living notebook
 
-Ari has two unpaid invoices. Bea has paid. Cam has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
+Alice has two unpaid invoices. Bob has paid. Martin has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
 
 You can put your usual reporting command in a shell block. In this [payment notebook](docs/examples/reminders.md), SQLite reads [four invoices and a query](docs/examples/invoices.sql), groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up.
 
@@ -140,7 +140,7 @@ sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
 ```
 ````
 
-Ari owes 40 + 15 and Cam owes 30. That accounts for all **85**. Now use the same query to get one address per customer. The `-r` option prints plain text.
+Alice owes 40 + 15 and Martin owes 30. That accounts for all **85**. Now use the same query to get one address per customer. The `-r` option prints plain text.
 
 ````markdown
 ```sh
@@ -149,12 +149,12 @@ sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
 ```
 
 ```output
-ari@example.org
-cam@example.org
+alice@example.org
+martin@example.org
 ```
 ````
 
-Ari appears only once. The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file, so you can reproduce the analysis without a running database or a persistent interpreter.
+Alice appears only once. The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file, so you can reproduce the analysis without a running database or a persistent interpreter.
 
 #### Run the notebook
 
@@ -168,29 +168,29 @@ mdrun verify reminders.md
 
 #### Record a payment
 
-Cam pays the outstanding 30. In your copy of `invoices.sql`, change `('cam@example.org', 30, 0)` to `('cam@example.org', 30, 1)`. The last field marks the invoice as paid. Leave the notebook alone and run `mdrun verify reminders.md` again.
+Martin pays the outstanding 30. In your copy of `invoices.sql`, change `('martin@example.org', 30, 0)` to `('martin@example.org', 30, 1)`. The last field marks the invoice as paid. Leave the notebook alone and run `mdrun verify reminders.md` again.
 
 ```text
 block 2:
   expected: 85
   actual:   55
 block 5:
-  expected: ari@example.org
-cam@example.org
-  actual:   ari@example.org
+  expected: alice@example.org
+martin@example.org
+  actual:   alice@example.org
 ```
 
-The total fell to **55** and Cam disappeared from the list. Both changes are correct. To review the updated results alongside the original, ask mdrun to write a separate copy.
+The total fell to **55** and Martin disappeared from the list. Both changes are correct. To review the updated results alongside the original, ask mdrun to write a separate copy.
 
 ```sh
 mdrun verify reminders.md --output candidate.md
 ```
 
-This still reports the differences and exits with status `1`. The last result in `candidate.md` now contains only Ari.
+This still reports the differences and exits with status `1`. The last result in `candidate.md` now contains only Alice.
 
 ````markdown
 ```output
-ari@example.org
+alice@example.org
 ```
 ````
 
@@ -202,7 +202,7 @@ Before editing the candidate, run it against the updated invoices.
 mdrun verify candidate.md
 ```
 
-**Verification passes, but the explanation still says Cam owes 30.** mdrun refreshed the captured output and preserved the prose. Check the [input rows](docs/examples/invoices.sql) in your copy. Only Ari’s 40 and 15 remain unpaid, so 55 and a single address are correct. Update the explanation before [adopting the new notebook](docs/guides/documents.md#check-changes-without-overwriting-evidence).
+**Verification passes, but the explanation still says Martin owes 30.** mdrun refreshed the captured output and preserved the prose. Check the [input rows](docs/examples/invoices.sql) in your copy. Only Alice’s 40 and 15 remain unpaid, so 55 and a single address are correct. Update the explanation before [adopting the new notebook](docs/guides/documents.md#check-changes-without-overwriting-evidence).
 
 The same difference in output can call for two very different decisions.
 
@@ -297,7 +297,9 @@ The filter is on the second line. Use the block number from your inventory becau
 
 **For a pull request**, give the agent this prompt in a project with mdrun installed.
 
-> Read `mdrun --help`. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
+> Start with `mdrun -h`. Use `mdrun COMMAND --help` for unfamiliar commands. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
+
+If the agent needs more detail, the [development build](#install-and-get-help) can read one offline section at a time. Use `mdrun guide documents --sections` to find an ID, then `mdrun guide documents --section ID`.
 
 **For a living notebook**, give the agent a question and a repeatable data source.
 
@@ -557,7 +559,8 @@ The build produces `target/release/mdrun`. Put that executable on your `PATH` to
 
 | Task | Command |
 | --- | --- |
-| Find a command or see a runnable example | `mdrun -h` or `mdrun --help` |
+| Find a command quickly | `mdrun -h` |
+| Try a complete recording and replay | `mdrun --help` |
 | Look up a command's options | `mdrun verify --help` |
 | Read an offline guide | `mdrun guide documents`, `mdrun guide sessions` or `mdrun guide reference` |
 | Read the installed manuals | `man mdrun` or `man mdrun-verify` with packaged installs |

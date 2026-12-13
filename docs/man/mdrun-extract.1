@@ -1,19 +1,19 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-extract 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-extract 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-extract \- Print shell commands that recreate a document
+mdrun\-extract \- Print a script to recreate a document
 .SH SYNOPSIS
 \fBmdrun extract\fR [\fB\-\-filename\fR] [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
-Print shell commands that recreate a document
+Print a script to recreate a document
 .SH OPTIONS
 .TP
 \fB\-\-filename\fR \fI<NAME>\fR
-Use NAME as the document path in the extracted commands
+Document path in the generated script
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -25,9 +25,8 @@ Examples:
   mdrun extract demo.md
   mdrun extract demo.md \-\-filename rebuilt.md > rebuild.sh
 
-Prints shell commands that would recreate the document; it executes nothing.
-Captured output is regenerated when you run those commands.
-Inspect the generated script before executing it.
+extract prints commands without running them. Inspect the script before use.
+Running it executes the recorded commands again and captures fresh output.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

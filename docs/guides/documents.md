@@ -6,28 +6,30 @@ The document remains ordinary Markdown that you can read, edit and commit alongs
 
 ## First recording
 
-Start in an empty directory. Run the examples that build `demo.md` in order. This page also contains alternative recipes and excerpts, so verify the file you create. The first recording pairs a shell command with its result.
+Suppose a report is saved as `/reports/sales.csv`. You want just `sales` for a label. The standard `basename` command removes the directory. Its optional second argument strips a matching suffix. It only reads the path as text, so the file need not exist.
 
-````markdown
-```sh
-printf "hello from mdrun\n"
-```
-
-```output
-hello from mdrun
-```
-````
-
-The `sh` fence contains a shell command; the adjacent `output` fence records what that command should print. To create this document by recording a real execution, run these commands in a new directory with `mdrun` on PATH:
+Start in an empty directory with mdrun on your path. Run these commands to create `demo.md`.
 
 ```sh
-mdrun init demo.md 'A repeatable greeting'
-mdrun note demo.md 'This command prints a greeting.'
-mdrun exec demo.md sh 'printf "hello from mdrun\n"'
+mdrun init demo.md 'Extract a filename from a path'
+mdrun note demo.md 'Remove the directory and file extension.'
+mdrun exec demo.md sh 'basename /reports/sales.csv .csv'
 mdrun verify demo.md
 ```
 
-`init` creates `demo.md`, `note` adds the explanation, and `exec` runs the shell command, prints its captured output and appends the command/output pair shown above. `verify` runs the recorded command again. Matching output produces no diff and exit status zero, leaving `demo.md` unchanged. Open the file to see the title and explanation around the example.
+`init` creates the document and `note` explains the task. `exec` runs the command, prints `sales` and appends the following Markdown. You can also write it yourself.
+
+````markdown
+```sh
+basename /reports/sales.csv .csv
+```
+
+```output
+sales
+```
+````
+
+`verify` runs the recorded shell command again and compares its output with the adjacent `output` block. A match exits 0 silently and leaves `demo.md` unchanged. To see the effect of dropping the suffix argument, [try a mismatch](#check-changes-without-overwriting-evidence).
 
 ## Write the Markdown yourself
 
@@ -76,14 +78,22 @@ mdrun invokes the fence's interpreter as `INTERPRETER -c CODE`. Shells and `pyth
 
 ## Check changes without overwriting evidence
 
-Suppose you are reviewing a change to the greeting. In `demo.md`, replace `hello` with `welcome` in the first shell command only. Leave its output alone. Inspect unfamiliar commands with `list` and `preview` before executing them. Choose a new filename for the candidate.
+Suppose the label should include the file extension. In a copy of the [first recording](#first-recording) named `demo.md`, change `basename /reports/sales.csv .csv` to `basename /reports/sales.csv`. Leave the recorded output alone. Inspect unfamiliar commands with `list` and `preview` before running them. Use a fresh filename for the candidate.
 
 ```sh
 mdrun list demo.md
 mdrun verify demo.md --output candidate.md
 ```
 
-`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1; `candidate.md` contains updated captures. The first output now says `welcome from mdrun`. Check the wording against the requirement before replacing the original. If the inputs changed instead, check the new data and update any conclusions in the prose yourself. Selecting `--output demo.md` explicitly permits an in-place update.
+`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1; `candidate.md` contains updated captures. Here is the updated result in `candidate.md`.
+
+````markdown
+```output
+sales.csv
+```
+````
+
+The suffix is back. Update the note about removing the file extension before replacing the original. If the inputs changed instead, check the new data and update any conclusions in the prose yourself. Selecting `--output demo.md` explicitly permits an in-place update.
 
 Verification checks recorded output, not application exit statuses, and does not roll back command side effects. Commands without a recorded output block still execute, so success says nothing about their output. Markdown also has representation limits: parsing reconstructs LF line endings, and output without a final newline can fail replay even when the program repeats those bytes. Use this format for textual examples rather than a lossless binary capture.
 

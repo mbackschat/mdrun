@@ -1,8 +1,8 @@
 WITH invoices(email, amount, paid) AS (
-  VALUES ('ari@example.org', 40, 0),
-         ('bea@example.org', 25, 1),
-         ('ari@example.org', 15, 0),
-         ('cam@example.org', 30, 0)
+  VALUES ('alice@example.org', 40, 0),
+         ('bob@example.org', 25, 1),
+         ('alice@example.org', 15, 0),
+         ('martin@example.org', 30, 0)
 )
 SELECT email, sum(amount) AS due
 FROM invoices

@@ -130,7 +130,7 @@ fn help_exposes_document_commands_and_global_options() {
         let output = run(args);
         assert!(output.status.success());
         let help = String::from_utf8(output.stdout).unwrap();
-        assert!(help.contains("Create, run, and verify executable Markdown documents."));
+        assert!(help.contains("executable Markdown"));
         assert!(help.contains("Usage: mdrun"));
         assert!(help.contains("Commands:"));
         for command in ["init", "note", "exec", "image", "pop", "verify", "extract"] {
@@ -337,15 +337,34 @@ fn short_help_stays_compact_while_long_help_supplies_a_working_recipe() {
     let short = String::from_utf8(short.stdout).unwrap();
     let long = String::from_utf8(long.stdout).unwrap();
     assert!(short.len() < long.len());
-    assert!(!short.contains("A repeatable greeting"));
-    assert!(long.contains("mdrun init demo.md 'A repeatable greeting'"));
+    assert!(!short.contains("basename"));
+    assert!(short.lines().count() <= 24);
+    assert!(long.lines().all(|line| line.len() <= 80));
+    assert!(long.contains("basename /reports/sales.csv .csv"));
+    assert!(long.contains("mdrun guide TOPIC --sections"));
+    assert!(long.contains("mdrun guide TOPIC --section ID"));
     assert!(long.contains("mdrun verify demo.md"));
     assert!(!long.contains("__custodian"));
     assert!(!long.contains("__anchor"));
 }
 
 #[test]
-fn root_help_recipe_records_literal_output_and_replays_without_edits() {
+fn verify_help_separates_binding_options_from_ordinary_replay() {
+    for flag in ["-h", "--help"] {
+        let help = String::from_utf8(run(&["verify", flag]).stdout).unwrap();
+        let (ordinary, managed) = help
+            .split_once("Managed execution")
+            .expect("missing managed options");
+        assert!(ordinary.contains("--output") && ordinary.contains("--workdir"));
+        assert!(managed.contains("requires --binding"));
+        for option in ["--mode", "--report", "--trace", "--require-warm"] {
+            assert!(managed.contains(option), "{help}");
+        }
+    }
+}
+
+#[test]
+fn root_help_recipe_records_output_and_exposes_a_changed_command() {
     let fixture = Fixture::new();
     fs::create_dir(fixture.0.join("bin")).unwrap();
     std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("bin/mdrun")).unwrap();
@@ -360,8 +379,10 @@ fn root_help_recipe_records_literal_output_and_replays_without_edits() {
         4,
         "the quick start must remain one finite recipe"
     );
+    let recipe = lines.join("\n");
+    assert!(include_str!("../../docs/guides/documents.md").contains(&recipe));
     let output = Command::new("/bin/sh")
-        .args(["-eu", "-c", &lines.join("\n")])
+        .args(["-eu", "-c", &recipe])
         .current_dir(&fixture.0)
         .env_clear()
         .env(
@@ -375,11 +396,29 @@ fn root_help_recipe_records_literal_output_and_replays_without_edits() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stdout, b"hello from mdrun\n");
-    let recorded = fs::read(fixture.0.join("demo.md")).unwrap();
-    assert!(String::from_utf8_lossy(&recorded).contains("```output\nhello from mdrun\n```"));
-    assert!(fixture.run(&["verify", "demo.md"]).status.success());
-    assert_eq!(fs::read(fixture.0.join("demo.md")).unwrap(), recorded);
+    assert_eq!(output.stdout, b"sales\n");
+    let document = fixture.0.join("demo.md");
+    let recorded = fs::read_to_string(&document).unwrap();
+    assert!(recorded.contains("```output\nsales\n```"));
+    let example = include_str!("../../docs/examples/basename.md");
+    // Timestamps and document IDs are unique to each recording.
+    assert_eq!(
+        recorded.splitn(3, "\n\n").nth(2),
+        example.splitn(3, "\n\n").nth(2)
+    );
+    let matched = fixture.run(&["verify", "demo.md"]);
+    assert!(matched.status.success() && matched.stdout.is_empty() && matched.stderr.is_empty());
+    assert_eq!(fs::read_to_string(&document).unwrap(), recorded);
+
+    let changed = recorded.replace("sales.csv .csv", "sales.csv");
+    fs::write(&document, &changed).unwrap();
+    let mismatch = fixture.run(&["verify", "demo.md"]);
+    assert_eq!(mismatch.status.code(), Some(1));
+    assert_eq!(
+        mismatch.stdout,
+        b"block 2:\n  expected: sales\n  actual:   sales.csv\n"
+    );
+    assert_eq!(fs::read_to_string(document).unwrap(), changed);
 }
 
 const README: &str = include_str!("../../README.md");
@@ -435,7 +474,7 @@ fn readme_examples_show_the_retained_commands_and_captures() {
     let notebook = readme_fragment("### Keep a living notebook", "````markdown");
     assert!(NOTEBOOK.contains(notebook));
     assert!(NOTEBOOK.contains("```output\n85\n```"));
-    assert!(NOTEBOOK.contains("```output\nari@example.org\ncam@example.org\n```"));
+    assert!(NOTEBOOK.contains("```output\nalice@example.org\nmartin@example.org\n```"));
 }
 
 #[test]
@@ -532,7 +571,7 @@ fn readme_notebook_recalculates_both_answers_without_overwriting_the_original() 
     );
     fs::write(
         &inputs,
-        sql.replace("'cam@example.org', 30, 0", "'cam@example.org', 30, 1"),
+        sql.replace("'martin@example.org', 30, 0", "'martin@example.org', 30, 1"),
     )
     .unwrap();
     let mismatch = verify(&["verify", "reminders.md", "--output", "candidate.md"]);
@@ -547,7 +586,7 @@ fn readme_notebook_recalculates_both_answers_without_overwriting_the_original() 
         candidate,
         NOTEBOOK
             .replace("\n85\n", "\n55\n")
-            .replace("\ncam@example.org\n", "\n")
+            .replace("\nmartin@example.org\n", "\n")
     );
     assert!(candidate.contains(readme_fragment("--output candidate.md", "````markdown")));
     assert!(verify(&["verify", "candidate.md"]).status.success());

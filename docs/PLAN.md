@@ -6,6 +6,7 @@ Publication, 2026-11-16: the owner's instruction to release superseded the earli
 
 ## Unreleased changes
 
+- [CLI help](plans/usability.md) uses a [filename example](examples/basename.md) to show a matching replay and a mismatch, points to individual guide sections and groups the verification options that require a binding.
 - [Managed execution](guides/sessions.md) handles macOS null-device redirection and reports native descriptor failures when the client can deliver them. The optional [invocation trace](guides/sessions.md#reading-an-invocation-trace) keeps call timings separate from frozen version-1 reports. It does not record batch custody or establish the cause of the [open publication timeout](#open-simplification-findings).
 - [Offline guides](guides/README.md) support section selection and release links. [Filtered inventory](guides/documents.md#find-inspect-and-recreate) can include matching source lines.
 - The [Gradle example](../examples/gradle-jvm/README.md) and [JVM adapter examples](../sdk/jvm/examples/README.md) exercise development-only packaging, character ownership and application diagnostics with the existing SDK.

@@ -1,16 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-pop 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun-pop 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun\-pop \- Remove the most recent note or code/output pair
+mdrun\-pop \- Remove the last entry
 .SH SYNOPSIS
 \fBmdrun pop\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
-Remove the most recent note or code/output pair
+Remove the last entry
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -21,8 +21,8 @@ Existing document to update
 Example:
   mdrun pop demo.md
 
-Removes the final note or code/output pair. Image entries are removed together;
-their copied files are retained. Earlier entries and unmanaged source remain.
+Removes the final note, code/output pair or image entry. Copied images stay
+on disk. Earlier entries and unmanaged source remain intact.
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

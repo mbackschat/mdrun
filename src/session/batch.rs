@@ -40,22 +40,22 @@ pub struct Options {
     /// Prepared application binding shared by the batch.
     #[arg(long)]
     pub binding: PathBuf,
-    /// Maximum number of documents including startup and cleanup.
+    /// Maximum concurrent sessions.
     #[arg(long, default_value = "1")]
     pub jobs: NonZeroUsize,
-    /// Permit independent documents to share the binding's resource exclusions.
+    /// Allow sessions to share reserved resources.
     #[arg(long)]
     pub share_resources: bool,
-    /// Prefer eligible warm calls, or use only the packaged launcher.
-    #[arg(long, value_enum, default_value = "fast")]
+    /// fast allows reuse, cold starts fresh.
+    #[arg(long, value_enum, default_value = "fast", hide_possible_values = true)]
     pub mode: Mode,
-    /// Write an aggregate report outside recorded document output.
+    /// Write a JSON batch report.
     #[arg(long)]
     pub report: Option<PathBuf>,
-    /// Stream timings for all documents to a new private JSON Lines file.
+    /// Stream call timings to a new JSON Lines file.
     #[arg(long, value_name = "FILE")]
     pub trace: Option<PathBuf>,
-    /// Reject calls that cannot execute warm.
+    /// Reject forwarded calls that need a fresh process.
     #[arg(long)]
     pub require_warm: bool,
 }

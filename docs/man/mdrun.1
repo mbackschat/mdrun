@@ -1,18 +1,16 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun 1 2026-11-16 "mdrun 0.1.0" "mdrun manual"
+.TH mdrun 1 2026-12-13 "mdrun 0.1.0" "mdrun manual"
 .SH NAME
-mdrun \- Create, run, and verify executable Markdown documents.
+mdrun \- Record commands and output in executable Markdown. Replay to catch changes.
 .SH SYNOPSIS
 \fBmdrun\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Create, run, and verify executable Markdown documents.
-.PP
-Documents combine Markdown notes, executable code, and recorded output. Omit note text, command code, or image input to read it from stdin.
+Record commands and output in executable Markdown. Replay to catch changes.
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
-Execute code in DIR while resolving document paths from the current directory
+Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -22,56 +20,57 @@ Print version
 .SH SUBCOMMANDS
 .TP
 mdrun\-init(1)
-Create a document with a title, timestamp, and unique identifier
+Create a new Markdown document
 .TP
 mdrun\-note(1)
-Append a Markdown note to a document
+Append a Markdown note
 .TP
 mdrun\-exec(1)
-Execute code and append its combined stdout and stderr
+Run code and append it with its output
 .TP
 mdrun\-image(1)
-Copy an image and append its Markdown reference
+Copy and embed an image
 .TP
 mdrun\-pop(1)
-Remove the most recent note or code/output pair
+Remove the last entry
 .TP
 mdrun\-verify(1)
-Replay executable blocks and report changed output
+Rerun commands and compare recorded output
 .TP
 mdrun\-verify\-many(1)
-Verify independent documents with bounded cooperative sessions
+Verify independent documents in parallel with a binding
 .TP
 mdrun\-extract(1)
-Print shell commands that recreate a document
+Print a script to recreate a document
 .TP
 mdrun\-list(1)
-List executable blocks without running commands
+Find commands without running them
 .TP
 mdrun\-preview(1)
-Print one executable block\*(Aqs complete fenced source without running it
+Show a command by block number without running it
 .TP
 mdrun\-session(1)
-Run an author command with one managed application binding
+Run a command with a reusable application worker
 .TP
 mdrun\-guide(1)
-Read a focused guide offline, or list the available topics
+Read offline guides
 .SH EXTRA
-Examples:
-  Record a command and check its output again:
-    mdrun init demo.md \*(AqA repeatable greeting\*(Aq
-    mdrun note demo.md \*(AqThis command prints a greeting.\*(Aq
-    mdrun exec demo.md sh \*(Aqprintf "hello from mdrun\\n"\*(Aq
+Try it in an empty directory:
+    mdrun init demo.md \*(AqExtract a filename from a path\*(Aq
+    mdrun note demo.md \*(AqRemove the directory and file extension.\*(Aq
+    mdrun exec demo.md sh \*(Aqbasename /reports/sales.csv .csv\*(Aq
     mdrun verify demo.md
 
-Inspection:
-  list and preview read documents without executing their commands.
-  verify executes commands and compares recorded output; it does not undo effects.
+exec records \*(Aqsales\*(Aq. No CSV file is needed. A match exits 0 silently.
+Open demo.md. Remove the last .csv argument and rerun mdrun verify demo.md.
+The diff shows \*(Aqsales\*(Aq changing to \*(Aqsales.csv\*(Aq. verify exits 1.
 
-For one command\*(Aqs syntax and examples, use mdrun COMMAND \-\-help.
-For longer authoring workflows, use mdrun guide documents.
-For cooperative warm execution and binding requirements, use mdrun guide sessions.
-For exit statuses, files and environment, use mdrun guide reference.
+Replay can change files. Inspect unfamiliar commands with list and preview.
+
+Learn more:
+  mdrun COMMAND \-\-help            Syntax and examples
+  mdrun guide TOPIC \-\-sections    List IDs for documents, sessions or reference
+  mdrun guide TOPIC \-\-section ID  Read one section offline
 .SH VERSION
 v0.1.0
 .SH EXIT STATUS
