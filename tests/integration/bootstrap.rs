@@ -501,7 +501,7 @@ fn readme_finds_a_filter_on_the_second_line_without_the_notebook_tools() {
 }
 
 #[test]
-#[ignore = "requires LOCmetry 0.12.0 on PATH"]
+#[ignore = "requires LOCmetry on PATH"]
 fn readme_locmetry_distinguishes_production_from_colocated_tests() {
     let fixture = readme_fixture();
     let path = std::env::var_os("PATH").unwrap();

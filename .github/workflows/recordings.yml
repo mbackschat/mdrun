@@ -1,0 +1,62 @@
+name: Latest recording tools
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tool: locmetry
+            repo: mbackschat/locmetry
+          - tool: rodney
+            repo: simonw/rodney
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/dependency_policy.py
+      - run: rustup toolchain install 1.98.1 --profile minimal && rustup default 1.98.1
+      - name: Install latest stable Linux release
+        env:
+          REPO: ${{ matrix.repo }}
+          TOOL: ${{ matrix.tool }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          release=$(gh api "repos/$REPO/releases/latest")
+          tag=$(jq -er '.tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$TOOL" == locmetry ]]; then
+            archive="locmetry-$tag-x86_64-unknown-linux-musl.tar.gz"
+            member="${archive%.tar.gz}/locmetry"
+          else
+            archive=rodney-linux-amd64.tar.gz
+            member=rodney
+          fi
+          digest=$(jq -er --arg name "$archive" '.assets[] | select(.name == $name) | .digest' <<< "$release")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "Checking $REPO $tag ($digest)"
+          curl --fail --silent --show-error --location "https://github.com/$REPO/releases/download/$tag/$archive" -o "$RUNNER_TEMP/tool.tar.gz"
+          echo "${digest#sha256:}  $RUNNER_TEMP/tool.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/bin"
+          tar -xOzf "$RUNNER_TEMP/tool.tar.gz" "$member" > "$RUNNER_TEMP/bin/$TOOL"
+          chmod +x "$RUNNER_TEMP/bin/$TOOL"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check CLI walkthrough and changed filter
+        if: matrix.tool == 'locmetry'
+        run: cargo test --locked --test integration bootstrap::readme_locmetry_distinguishes_production_from_colocated_tests -- --ignored --exact --nocapture
+      - name: Check browser interaction
+        if: matrix.tool == 'rodney'
+        run: |
+          cargo build --locked
+          python3 tests/check_recordings.py --mdrun target/debug/mdrun --browser

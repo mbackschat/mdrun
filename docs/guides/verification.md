@@ -62,3 +62,11 @@ The shell stops at the first failure. Keep stdout for the diff and stderr for di
 For an intended change, [write a separate candidate](../../README.md#record-a-payment) locally. A mismatch still exits 1 with `--output`. Keep the reviewed baseline until you have checked the candidate and its prose.
 
 Ordinary checks need no adapter. For independent documents that share a prepared application binding, [verify-many](sessions.md#independent-documents) can run them in parallel. See the [exit status reference](reference.md#exit-status) for recording and managed runs.
+
+## How this project checks the gallery
+
+[Source qualification](../../.github/workflows/qualification.yml) runs the [local recording checks](../../tests/check_recordings.py) on Linux. They compare the recorded answers with separate expectations and replay the commands, including a real HTTP lookup on a temporary local server. A separate test changes one invoice and checks both new answers. The Python warm demo has its own setup.
+
+[Latest recording tools](../../.github/workflows/recordings.yml) runs weekly and on demand. One job tries the README shop with the latest stable LOCmetry. Another opens the pickup page with the latest stable Rodney. The jobs log the releases and verify the downloads against the digests on those releases. Browser checks cover text and interaction. The local checks also look for the two PNG attachments. [Review the screenshots](../examples/orders/README.md#attach-a-picture) by eye.
+
+If LOCmetry removes `--tables-only`, the walkthrough should fail even if the README still matches the saved recording. Check the release and the command first. If the change is intentional, find a supported way to keep the result reproducible, record it again and check the counts. Keep the tool version in the walkthrough accurate. These jobs never update the files.
