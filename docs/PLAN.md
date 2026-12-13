@@ -4,7 +4,7 @@ GitHub and Homebrew now publish [mdrun 0.3.0](https://github.com/mbackschat/mdru
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
-## Unreleased
+## 0.4.0 changes
 
 - [Read-only inventory](guides/sync.md#inspect-related-pages) shows include locations, selectors and freshness. Related pages can be checked together and validation reports independent failures in one pass.
 - [Release qualification](distribution.md#how-maintainers-qualify-these-artifacts) uses the source runner for differential checks, isolates timing-sensitive fixtures and automates Homebrew checks. The new workflow still needs hosted qualification. Preserve all [earlier observations](distribution.md#published-030-checkpoint).
