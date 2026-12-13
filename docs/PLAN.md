@@ -1,13 +1,13 @@
 # Implementation plan
 
-GitHub and Homebrew now publish [mdrun 0.3.0](https://github.com/mbackschat/mdrun/releases/tag/v0.3.0). [Distribution](distribution.md#published-030-checkpoint) records the exact revision, workflow results, installation checks and platform limits. The public version-1 contract remains frozen. The [historical timeout, remaining polling and structural debt](#open-simplification-findings) remain open.
+GitHub and Homebrew now publish [mdrun 0.4.0](https://github.com/mbackschat/mdrun/releases/tag/v0.4.0). [Distribution](distribution.md#published-040-checkpoint) records the exact revision, workflow results, installation checks and platform limits. The public version-1 contract remains frozen. The [historical timeout, remaining polling and structural debt](#open-simplification-findings) remain open.
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 
 ## 0.4.0 changes
 
 - [Read-only inventory](guides/sync.md#inspect-related-pages) shows include locations, selectors and freshness. Related pages can be checked together and validation reports independent failures in one pass.
-- [Release qualification](distribution.md#how-maintainers-qualify-these-artifacts) uses the source runner for differential checks, isolates timing-sensitive fixtures and automates Homebrew checks. The new workflow still needs hosted qualification. Preserve all [earlier observations](distribution.md#published-030-checkpoint).
+- [Release qualification](distribution.md#how-maintainers-qualify-these-artifacts) uses the source runner for differential checks, isolates timing-sensitive fixtures and automates Homebrew checks. The [hosted checks passed on all three platforms](distribution.md#published-040-checkpoint). The causes of the [earlier failures](distribution.md#published-030-checkpoint) remain unconfirmed.
 - [JVM shutdown](../sdk/jvm/README.md#shutdown-and-limits) gives the first stopping thread ownership of fault delivery and channel closure. The diagnosis reproduces a possible cause of the earlier EOF without establishing the original thread schedule.
 - [Publishing](guides/sync.md#require-a-named-region) allows independent named regions in files with other includes. Read-only checks show compact differences within each stale excerpt. The [inclusion contract](plans/living-documentation.md#inclusion-contract) retains the restrictions on nested includes.
 

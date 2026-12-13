@@ -12,6 +12,24 @@ The owner selected public GitHub hosting, MIT licensing, Homebrew and Linux pack
 | Reproduce a package as a maintainer | [Local build and packaging](#build-and-package-locally) |
 | Publish an authorized release | [Release gates](#before-the-first-release), then [publication and Homebrew](#publish-and-update-homebrew) |
 
+## Published 0.4.0 checkpoint
+
+GitHub published [0.4.0](https://github.com/mbackschat/mdrun/releases/tag/v0.4.0) on 2026-12-13 at 21:38:46 UTC from `5604ce488470a1b87350ffa42d167acea0581011`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49165976485), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49165976350), the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49165976240) and the [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49166677354) passed on attempt 1.
+
+All 17 public downloads matched the tag workflow’s assembled files and GitHub’s SHA-256 digests. All 15 entries in `SHA256SUMS` passed. Each native archive matched its dry-run candidate across all 20 paths, permissions and file contents. All three executables fit the 8 MiB budget.
+
+| Target | Executable bytes | Archive bytes | Unpacked file bytes |
+| --- | ---: | ---: | ---: |
+| macOS arm64 | 4,583,440 | 2,708,287 | 23,055,037 |
+| Linux x86_64 | 5,428,144 | 2,975,135 | 23,899,741 |
+| Linux arm64 | 4,526,472 | 2,748,876 | 22,998,069 |
+
+Each native archive includes the license (1,073 bytes), crate notices (1,213,528 bytes) and toolchain notices (17,101,360 bytes). The JVM, Node and Python SDK archives are 601,049, 10,166 and 12,594 bytes respectively.
+
+The [published Homebrew formula](https://github.com/mbackschat/homebrew-tap/commit/9a8d5a9120e9fb788391cfdd9598ab24e75bca86) matches the release asset byte for byte. Candidate and public installations passed strict audit, installation, `brew test`, binary hash verification, checks for all three notices and 14 linked manuals, and removal on macOS 15 arm64 and Ubuntu 24.04 x86_64 and arm64. The dry run seeded the Homebrew cache with the assembled archive. The tag workflow fetched each archive from the public release.
+
+On macOS arm64, the public `prepare_sdk.py --download` verified all three SDKs with Python 3.15. The public SDK archives and the 13,704-byte wheel passed cold and required-warm consumer checks through the published host. Direct wheel installation used `uv` 0.13.12 and Python 3.12 with SHA-256 `c7afea6c1aeb5a0c72a0d97aef11a6e75e48438aea98636fa15ec51b8f591dd0`.
+
 ## Published 0.3.0 checkpoint
 
 GitHub published [0.3.0](https://github.com/mbackschat/mdrun/releases/tag/v0.3.0) on 2026-12-13 at 19:44:46 UTC from `c883d61c83a2e1987822784c517dd95acb191520`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49151591196), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49151591061) and the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49151590532) passed on attempt 1. The [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49152526668) passed on attempt 3 with the original deadlines and assertions.
