@@ -115,7 +115,7 @@ After `invoke` returns, the SDK closes the request to new positive-length I/O, f
 
 ## Shutdown and limits
 
-The first thread to stop the worker owns channel closure. On failure it tries to send the fault before closing the channels. Delivery remains best effort because a blocked writer or a lost connection must not prevent shutdown.
+The first thread to stop the worker owns channel closure. On failure it tries to send a final fault at a frame boundary, even if the previous sender still holds its lock. It skips the fault if a frame is partially written and never waits for the host to drain the socket. Delivery remains best effort.
 
 An idle host shutdown allows `Worker.run` to return after application close and SDK thread shutdown. Control loss, active shutdown and protocol or callback faults stop admission, break blocked SDK I/O and interrupt the execution thread when the fault arrives from another thread. The SDK temporarily installs a default uncaught-exception handler while serving and restores the prior handler afterward. Do not catch bootstrap failure and continue serving, force successful exit or attempt a second worker lifetime.
 

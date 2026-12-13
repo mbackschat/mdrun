@@ -33,6 +33,9 @@ def prepare(java_home, jackson_core, output, *, download=False, cache_dir=None, 
                 for name in entries:
                     entry = zipfile.ZipInfo(PACKAGE + name)
                     archive.writestr(entry, (classes / PACKAGE / name).read_bytes())
+                if archive_name == "worker.jar":
+                    probe = "io/github/mbackschat/mdrun/sdk/FaultBoundary.class"
+                    archive.writestr(zipfile.ZipInfo(probe), (classes / probe).read_bytes())
     files = ["cold.jar", "worker.jar", *(entry["path"] for entry in manifest["classpath"])]
     identities = {name: hashlib.sha256((output / name).read_bytes()).hexdigest() for name in files}
     result = runtime_manifest(output, classpath, identities, java_home, 21)

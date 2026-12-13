@@ -739,12 +739,13 @@ public final class Worker {
         }
     }
 
-    private static final class Channel {
+    static final class Channel {
         final SocketChannel socket;
         final Selector reader;
         final Selector writer;
         final ReentrantLock writeLock = new ReentrantLock();
         volatile boolean closed;
+        private boolean partialFrame;
 
         Channel(SocketChannel socket, Selector reader, Selector writer) {
             this.socket = socket;
@@ -816,10 +817,7 @@ public final class Worker {
                 while (bytes.hasRemaining()) {
                     // Selector.select returns immediately while interrupted; retain the flag for the caller.
                     interrupted |= Thread.interrupted();
-                    if (closed) {
-                        throw new LocalClosure();
-                    }
-                    if (socket.write(bytes) == 0) {
+                    if (writeChunk(bytes) == 0) {
                         writer.select();
                         writer.selectedKeys().clear();
                     }
@@ -838,18 +836,33 @@ public final class Worker {
             }
         }
 
-        void trySendFault(Map<String, Object> message) {
-            if (writeLock.tryLock()) {
-                try {
-                    ByteBuffer bytes = encode(message);
-                    while (bytes.hasRemaining() && !closed && socket.write(bytes) > 0) {
-                        // A fault is best effort; owner-loss cancellation must never wait for a reader.
-                    }
-                } catch (Throwable ignored) {
-                    // The host also observes connection loss and the worker's actual process status.
-                } finally {
-                    writeLock.unlock();
+        // A peer can answer ready before send() releases writeLock. Serialize the
+        // frame boundary with the nonblocking write, keeping select() outside.
+        private synchronized int writeChunk(ByteBuffer bytes) throws IOException {
+            if (closed) {
+                throw new LocalClosure();
+            }
+            partialFrame = true;
+            int count = socket.write(bytes);
+            partialFrame = bytes.position() != 0 && bytes.hasRemaining();
+            return count;
+        }
+
+        synchronized void trySendFault(Map<String, Object> message) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (partialFrame) {
+                return;
+            }
+            try {
+                ByteBuffer bytes = encode(message);
+                while (bytes.hasRemaining() && socket.write(bytes) > 0) {
+                    // A fault is best effort; owner-loss cancellation must never wait for a reader.
                 }
+            } catch (Throwable ignored) {
+                // The host also observes connection loss and the worker's actual process status.
             }
         }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix a [JVM worker race](sdk/jvm/README.md#shutdown-and-limits) that could drop a protocol fault when the host replied immediately after a complete frame.
+
 ## 0.4.0 — 2026-12-13
 
 - [List active includes](docs/guides/sync.md#inspect-related-pages) with `sync --list` and check related pages together. See independent errors in one pass, including the selectors found when an include is missing or duplicated.

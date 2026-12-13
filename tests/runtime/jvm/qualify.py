@@ -374,6 +374,19 @@ class JvmProtocol(unittest.TestCase):
             host.release()
             self.assertEqual(host.shutdown(), 0)
 
+    def test_fault_follows_complete_frame_before_sender_unlocks(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(3)
+            subprocess.run([self.java, "-cp", self.classpath, "io.github.mbackschat.mdrun.sdk.FaultBoundary",
+                            str(listener.getsockname()[1])], check=True, timeout=5)
+            with listener.accept()[0] as data:
+                data.settimeout(3)
+                self.assertEqual(receive(data), {"kind": "ready"})
+                self.assertEqual(receive(data), {"kind": "fault", "reason": "protocol_error"})
+                self.assertEqual(data.recv(1), b"")
+
     def test_invalid_control_delivers_fault_before_close(self):
         with self.host() as host:
             send(host.control, {"kind": "unknown"})
