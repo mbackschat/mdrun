@@ -46,7 +46,9 @@ Each row must become executable cases against the pinned upstream binary and mdr
 
 New mdrun documents and version output identify mdrun. Legacy bylines and `showboat-id` metadata survive reads and updated-copy replay unchanged. Timestamp/UUID comparisons establish format, identity association and round-trip behavior rather than requiring random/time values to match. Help identifies mdrun and follows clap. The familiar commands/options remain; parser diagnostics, no-argument behavior, error status 2, rejected extra arguments and normal `--` handling deliberately follow clap rather than Showboat’s ad hoc grammar.
 
-Normalize only explicitly listed nondeterministic or branding fields, separately from the raw observations. Do not normalize output whitespace, ordering, exit codes, warnings, file bytes or failed-command behavior without a documented product decision. Additional fast/cold/session syntax must not change the meaning of legacy commands. Parser-only upstream cases are explicitly separated from behavioral parity. Help/version have independent product assertions; extraction and remote-warning identity projection must be narrowly scoped, with no global product-name replacement.
+Mismatch headers include the interpreter exit code or signal beside the block index. Verification still compares only output. The [differential checks](../../tests/compatibility/README.md#explicit-projections-and-controls) require the added status for successful commands that produce changed output. Separate [CLI tests](../../tests/integration/document_cli.rs) distinguish empty results, nonzero exits and signals.
+
+Keep projections separate from the raw observations. Do not normalize output whitespace, ordering, exit codes, warnings, file bytes or failed-command behavior without a documented product decision. Additional fast/cold/session syntax must not change the meaning of legacy commands. Parser-only upstream cases are explicitly separated from behavioral parity. Help/version have independent product assertions; extraction and remote-warning identity projection must be narrowly scoped, with no global product-name replacement.
 
 ## Dependency decision
 

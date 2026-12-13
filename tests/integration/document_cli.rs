@@ -149,7 +149,7 @@ fn verify_copy_changes_only_output_and_retains_legacy_provenance() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         output.stdout,
-        b"block 1:\n  expected: old\n  actual:   new\n"
+        b"block 1 (exit 0):\n  expected: old\n  actual:   new\n"
     );
     assert_eq!(fixture.read("demo.md"), source);
     let expected = String::from_utf8_lossy(source)
@@ -176,4 +176,45 @@ fn workdir_changes_execution_but_not_document_paths_and_missing_documents_do_not
         Some(1)
     );
     assert!(!fixture.0.join("unwanted").exists());
+}
+
+#[test]
+fn mismatch_shows_the_interpreter_exit_status_without_replaying_or_changing_the_verdict() {
+    let f = Fixture::new();
+    for (command, code) in [
+        ("exit 0", 0),
+        ("exit 17", 17),
+        ("printf 'ready\\n'; exit 17", 17),
+    ] {
+        let doc = format!("```sh\necho once >> calls; {command}\n```\n\n```output\nready\n```\n");
+        fs::write(f.0.join("demo.md"), doc).unwrap();
+        let out = f.run(&["verify", "demo.md"]);
+        if command.starts_with("exit") {
+            assert_eq!(out.status.code(), Some(1));
+            assert_eq!(
+                out.stdout,
+                format!("block 0 (exit {code}):\n  expected: ready\n  actual:   \n").as_bytes()
+            );
+        } else {
+            assert!(out.status.success());
+            assert!(out.stdout.is_empty());
+        }
+    }
+    assert_eq!(f.read("calls"), b"once\nonce\nonce\n");
+}
+
+#[test]
+fn mismatch_distinguishes_signal_termination_from_exit_255() {
+    let f = Fixture::new();
+    for (command, status) in [("kill -TERM $$", "signal 15"), ("exit 255", "exit 255")] {
+        let doc = format!("```sh\n{command}\n```\n\n```output\nready\n```\n");
+        fs::write(f.0.join("demo.md"), doc).unwrap();
+        let out = f.run(&["verify", "demo.md"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(
+            out.stdout
+                .starts_with(format!("block 0 ({status}):").as_bytes()),
+            "{out:?}"
+        );
+    }
 }

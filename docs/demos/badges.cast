@@ -88,4 +88,4 @@
 [24.1,"o","ted."]
 [24.19,"o","md"]
 [24.49,"o","\r\n"]
-[24.74,"o","    block 2:\r\n      expected: name    city\r\n    ------  ------\r\n    Alice   Berlin\r\n    Bob     Paris\r\n      actual:   name    email\r\n    ------  -----------------\r\n    Alice   alice@example.org\r\n    Bob     bob@example.org\r\n"]
+[24.74,"o","    block 2 (exit 0):\r\n      expected: name    city\r\n    ------  ------\r\n    Alice   Berlin\r\n    Bob     Paris\r\n      actual:   name    email\r\n    ------  -----------------\r\n    Alice   alice@example.org\r\n    Bob     bob@example.org\r\n"]

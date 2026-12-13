@@ -27,17 +27,17 @@ Clap owns parsing, help and version output. Informational requests exit 0; inval
 
 ## Publishing excerpts
 
-The development command `sync` recognizes standalone, unindented `<!-- mdrun:include path.md -->` lines outside backtick and tilde fences. Resolve each UTF-8 source relative to the page. A unique `#section-id` selects a heading and its descendants. The optional word `source` displays literal Markdown. Preserve headings, link destinations and code. Omit the standard paired date and document ID under a recording title. No template expansion, recursive inclusion, command execution or remote delivery occurs.
+The command `sync` recognizes standalone, unindented `<!-- mdrun:include path.md -->` lines outside backtick and tilde fences. Resolve each UTF-8 source relative to the page. A unique `#section-id` selects a heading and its descendants. Alternatively, `region=NAME` selects the text between a unique pair of matching `mdrun:region NAME` and `/mdrun:region NAME` comments. The optional word `source` displays literal Markdown. Preserve headings, link destinations and code. Omit the standard paired date and document ID under a recording title. No template expansion, recursive inclusion, command execution or remote delivery occurs.
 
 The first update adds a checksum to the opening comment and a closing `<!-- /mdrun:include -->`. Later updates check the enclosed text before replacing it. Detect accidental edits across LF and CRLF checkouts. Preserve surrounding text. Reject malformed or unmatched markers, ambiguous sections and pages used as sources. Validate all pages before publication. Replace each changed file independently. An I/O failure can leave earlier files updated.
 
-Success is silent. `--check` prints differences on stdout and exits 1 for stale content. Errors use stderr and status 1. Review include paths and content before publishing. Relative references retain their spelling and resolve from the published page.
+Success is silent. `--check` prints differences on stdout and exits 1 for stale content. Each optional `--require-include SPEC` requires exactly one active match per checked page by resolved path, selector and literal mode. Without requirements a page with no includes passes. Errors use stderr and status 1. Review include paths and content before publishing. Relative references retain their spelling and resolve from the published page.
 
 ## Required document behavior
 
 Retain Showboat’s seven document commands, familiar options, document format and execution behavior against a pinned release. On 2026-11-16 the owner explicitly replaced exact CLI mimicry with normal library-based parsing: use clap for argument handling, help, version and diagnostics; do not reproduce incidental parser quirks or write a custom option parser. The [compatibility plan](plans/compatibility.md) owns the inventory and baseline qualification. Preserve unmanaged Markdown and legacy provenance; newly authored documents identify mdrun truthfully. Do not rewrite a corpus merely to change branding.
 
-Required commands are `init`, `note`, `exec`, `image`, `pop`, `verify` and `extract`. Required behavior includes stdin inputs, command failures, interpreter selection, working directories, captured output, image copying/alt text, exact replay and diffs, updated-copy output, extraction/quoting, timestamps/IDs, help/version/options and remote streaming. Recording and verification must operate without an installed Showboat executable; upstream is a test oracle only.
+Required commands are `init`, `note`, `exec`, `image`, `pop`, `verify` and `extract`. Required behavior includes stdin inputs, command failures, interpreter selection, working directories, captured output, image copying/alt text, exact output comparison with interpreter status in mismatch headers, updated-copy output, extraction/quoting, timestamps/IDs, help/version/options and remote streaming. Recording and verification must operate without an installed Showboat executable; upstream is a test oracle only.
 
 ## Discovery behavior
 

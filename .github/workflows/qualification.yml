@@ -29,7 +29,11 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: Check published README excerpts
-        run: target/debug/mdrun sync README.md --check
+        run: >-
+          target/debug/mdrun sync README.md --check
+          --require-include 'docs/examples/badges.md source'
+          --require-include 'docs/examples/reminders.md#how-much-is-outstanding source'
+          --require-include 'docs/examples/reminders.md#who-should-hear-from-us source'
       - name: Replay local recordings and check the payment change
         if: matrix.os == 'ubuntu-24.04'
         timeout-minutes: 4

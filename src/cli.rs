@@ -122,6 +122,9 @@ pub enum Command {
         /// Print differences and exit 1 if stale. Write nothing.
         #[arg(long)]
         check: bool,
+        /// Require exactly one matching include per page. Repeat for more.
+        #[arg(long, requires = "check", value_name = "SPEC")]
+        require_include: Vec<String>,
     },
 
     /// Find commands without running them.

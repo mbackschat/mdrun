@@ -1,3 +1,4 @@
+use super::Selection;
 use crate::markdown::{self, Fences};
 
 fn without_metadata(text: &str) -> String {
@@ -45,14 +46,55 @@ fn section<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
     Ok(&text[begin..end.unwrap_or(text.len())])
 }
 
-pub fn render(raw: &str, id: Option<&str>, literal: bool) -> Result<String, String> {
+fn region<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
+    let mut open = None;
+    let mut selected = None;
+    for (offset, line, prose) in markdown::lines(text) {
+        if !prose {
+            continue;
+        }
+        let marker = line.trim_end();
+        let (closing, rest) = if let Some(rest) = marker.strip_prefix("<!-- mdrun:region") {
+            (false, rest)
+        } else if let Some(rest) = marker.strip_prefix("<!-- /mdrun:region") {
+            (true, rest)
+        } else {
+            continue;
+        };
+        let name = rest
+            .strip_prefix(' ')
+            .and_then(|s| s.strip_suffix(" -->"))
+            .ok_or("malformed region marker")?;
+        let name = super::region_name(name)?;
+        if closing {
+            let Some((start, expected)) = open.take() else {
+                return Err(format!("unexpected closing region {name}"));
+            };
+            if expected != name {
+                return Err(format!("expected closing region {expected}, found {name}"));
+            }
+            if name == id && selected.replace(&text[start..offset]).is_some() {
+                return Err(format!("duplicate region {id}"));
+            }
+        } else if open.replace((offset + line.len(), name)).is_some() {
+            return Err(format!("nested region {name}"));
+        }
+    }
+    if let Some((_, name)) = open {
+        return Err(format!("missing closing region {name}"));
+    }
+    selected.ok_or_else(|| format!("unknown region {id}"))
+}
+
+pub(super) fn render(raw: &str, selection: Selection<'_>, literal: bool) -> Result<String, String> {
     let text = without_metadata(&raw.replace("\r\n", "\n"));
     if markdown::lines(&text).any(|(_, line, prose)| prose && super::is_marker(line)) {
         return Err("nested includes are unsupported".into());
     }
-    let selected = match id {
-        None => &text,
-        Some(id) => section(&text, id)?,
+    let selected = match selection {
+        Selection::Whole => &text,
+        Selection::Section(id) => section(&text, id)?,
+        Selection::Region(id) => region(&text, id)?,
     }
     .trim_matches('\n');
     if literal {

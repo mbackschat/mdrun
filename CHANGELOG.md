@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Identify session expiry as `session_deadline` in the existing report field and interrupted call trace. [Trace details](docs/guides/sessions.md#reading-an-invocation-trace) distinguish host and client observations.
+- [Share named Markdown regions](docs/guides/sync.md#require-a-named-region) and catch missing or duplicate excerpts with `sync --check --require-include`. Read the guide offline with `mdrun guide sync`.
+- See the interpreter exit code or termination signal beside each mismatched block in `verify` diffs. Matching output still passes regardless of status.
 
 ## 0.2.0 — 2026-12-13
 

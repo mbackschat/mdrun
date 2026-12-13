@@ -260,3 +260,224 @@ fn guide_matches_the_published_example_and_exposes_a_stale_explanation() {
     );
     sync(&f, true, 0);
 }
+
+const REQUIRED: &str = "../guide.md region=intro";
+const PAGE: &str = "docs/page.md";
+const REQUEST: &str = "Top\n\n<!-- mdrun:include ../guide.md region=intro -->\n\nBottom\n";
+const REGION: &str = "<!-- mdrun:region intro -->\n## Overview\n\n```sh\ntouch danger\n```\n<!-- /mdrun:region intro -->\n";
+const CHECK: &[&str] = &["sync", "--check", "--require-include", REQUIRED, PAGE];
+
+fn region_fixture() -> Fixture {
+    let f = Fixture::new();
+    fs::create_dir(f.0.join("docs")).unwrap();
+    fs::write(f.0.join(PAGE), REQUEST).unwrap();
+    fs::write(f.0.join("guide.md"), format!("{REGION}\nAside")).unwrap();
+    f
+}
+
+fn refresh(f: &Fixture) -> String {
+    let out = f.run(&["sync", PAGE]);
+    assert!(out.status.success(), "{out:?}");
+    fs::read_to_string(f.0.join(PAGE)).unwrap()
+}
+
+fn required_failure(f: &Fixture, args: &[&str], page: &str) -> String {
+    let before = f.read(page);
+    let out = f.run(args);
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert_eq!(f.read(page), before);
+    let message = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stderr),
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert!(
+        message.contains(page) && message.contains(REQUIRED),
+        "{message}"
+    );
+    message
+}
+
+#[test]
+fn required_region_tracks_content_independently_of_headings_and_surrounding_text() {
+    let f = region_fixture();
+    let first = refresh(&f);
+    assert!(first.starts_with(REQUEST.split_once(" -->").unwrap().0));
+    assert!(first.ends_with(
+        " -->\n\n## Overview\n\n```sh\ntouch danger\n```\n\n<!-- /mdrun:include -->\n\nBottom\n"
+    ));
+    assert!(f.run(CHECK).status.success());
+    assert_eq!(refresh(&f), first);
+    let changed = first.replace("Bottom", "Local");
+    fs::write(f.0.join(PAGE), &changed).unwrap();
+    fs::write(f.0.join("guide.md"), format!("{REGION}\nOther")).unwrap();
+    assert!(f.run(CHECK).status.success());
+    assert_eq!(refresh(&f), changed);
+    fs::write(f.0.join("guide.md"), REGION.replace("Overview", "Renamed")).unwrap();
+    let diff = required_failure(&f, CHECK, PAGE);
+    assert!(diff.contains("-## Overview") && diff.contains("+## Renamed"));
+    let updated = refresh(&f);
+    assert!(updated.ends_with(" -->\n\nLocal\n"));
+    assert!(f.run(CHECK).status.success());
+    let edited = updated.replace("Renamed", "Local edit");
+    fs::write(f.0.join(PAGE), &edited).unwrap();
+    assert!(required_failure(&f, CHECK, PAGE).contains("edited"));
+    assert_eq!(f.run(&["sync", PAGE]).status.code(), Some(1));
+    assert_eq!(f.read(PAGE), edited.as_bytes());
+    assert!(!f.0.join("danger").exists());
+}
+
+#[test]
+fn required_include_counts_only_active_exact_matches_on_each_page() {
+    let f = region_fixture();
+    fs::write(f.0.join("other.md"), REGION).unwrap();
+    fs::write(
+        f.0.join("guide.md"),
+        format!("{REGION}{}", REGION.replace("intro", "extra")),
+    )
+    .unwrap();
+    for variant in [
+        String::new(),
+        format!("~~~md\n{REQUEST}~~~\n"),
+        REQUEST.replace("guide.md", "other.md"),
+        REQUEST.replace("intro", "extra"),
+        REQUEST.replace("intro", "intro source"),
+        REQUEST.repeat(2),
+    ] {
+        fs::write(f.0.join(PAGE), variant).unwrap();
+        refresh(&f);
+        assert!(f.run(&["sync", "--check", PAGE]).status.success());
+        required_failure(&f, CHECK, PAGE);
+    }
+    fs::write(f.0.join(PAGE), REQUEST.replace("../guide", "./../guide")).unwrap();
+    refresh(&f);
+    assert!(f.run(CHECK).status.success());
+    let second = "docs/second.md";
+    fs::write(f.0.join(second), "No copy").unwrap();
+    required_failure(&f, &[CHECK, &[second]].concat(), second);
+    fs::write(
+        f.0.join(PAGE),
+        format!("{REQUEST}\n<!-- mdrun:include ../other.md -->\n"),
+    )
+    .unwrap();
+    refresh(&f);
+    fs::write(f.0.join("other.md"), "New").unwrap();
+    assert!(required_failure(&f, CHECK, PAGE).contains("+New"));
+    fs::write(f.0.join(PAGE), REQUEST.replace("guide.md", "missing.md")).unwrap();
+    assert!(required_failure(&f, CHECK, PAGE).contains("missing.md"));
+    assert_eq!(
+        f.run(&["sync", PAGE, "--require-include", REQUIRED])
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn bad_region_boundaries_leave_the_last_good_copy_intact() {
+    let f = region_fixture();
+    let good = refresh(&f);
+    let open = "<!-- mdrun:region intro -->";
+    let close = "<!-- /mdrun:region intro -->";
+    let examples = format!("````md\n{REGION}````\n~~~\n{close}\n~~~\n");
+    fs::write(f.0.join("guide.md"), format!("{examples}{REGION}")).unwrap();
+    assert!(f.run(CHECK).status.success());
+    for invalid in [
+        examples,
+        REGION.replace(open, ""),
+        REGION.replace(close, ""),
+        REGION.repeat(2),
+        format!("{close}\n{open}"),
+        REGION.replace(close, "<!-- /mdrun:region wrong -->"),
+        format!("{open}\n{REGION}{close}"),
+    ] {
+        fs::write(f.0.join("guide.md"), invalid).unwrap();
+        required_failure(&f, CHECK, PAGE);
+        let output = f.run(&["sync", PAGE]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let message = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            message.contains("guide.md") && message.contains("intro"),
+            "{message}"
+        );
+        assert_eq!(f.read(PAGE), good.as_bytes());
+    }
+}
+
+#[test]
+fn repeated_requirements_check_sections_literal_regions_and_other_includes() {
+    let f = region_fixture();
+    fs::write(f.0.join("title.md"), "## About\n\nText").unwrap();
+    let literal = "../guide.md region=intro source";
+    let heading = "../title.md#about";
+    let args = [
+        "sync",
+        "--check",
+        "--require-include",
+        literal,
+        "--require-include",
+        heading,
+        PAGE,
+    ];
+    fs::write(
+        f.0.join(PAGE),
+        format!("<!-- mdrun:include {literal} -->\n\n<!-- mdrun:include {heading} -->"),
+    )
+    .unwrap();
+    let first = refresh(&f);
+    assert!(first.contains("````markdown\n## Overview") && first.contains("## About\n\nText"));
+    assert!(f.run(&args).status.success());
+    fs::write(
+        f.0.join(PAGE),
+        first.split_once("<!-- /mdrun:include -->").unwrap().1,
+    )
+    .unwrap();
+    let out = f.run(&args);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains(literal));
+    for spec in [
+        "../guide.md#overview region=intro",
+        "../guide.md region=",
+        "../guide.md region=intro extra",
+        "../guide.md checksum=fake",
+    ] {
+        assert_eq!(
+            f.run(&["sync", PAGE, "--check", "--require-include", spec])
+                .status
+                .code(),
+            Some(1)
+        );
+    }
+}
+
+#[test]
+fn sync_guide_region_example_publishes_the_displayed_bytes() {
+    let f = Fixture::new();
+    let example = include_str!("../../../docs/guides/sync.md")
+        .split_once("## Require a named region\n")
+        .unwrap()
+        .1;
+    let mut fragments = example
+        .split("```markdown\n")
+        .skip(1)
+        .map(|s| s.split_once("```\n").unwrap().0);
+    fs::create_dir(f.0.join("addon")).unwrap();
+    fs::write(f.0.join("guide.md"), fragments.next().unwrap()).unwrap();
+    fs::write(f.0.join("addon/README.md"), fragments.next().unwrap()).unwrap();
+    assert!(f.run(&["sync", "addon/README.md"]).status.success());
+    assert_eq!(
+        f.read("addon/README.md"),
+        fragments.next().unwrap().as_bytes()
+    );
+    assert!(
+        f.run(&[
+            "sync",
+            "--check",
+            "--require-include",
+            REQUIRED,
+            "addon/README.md"
+        ])
+        .status
+        .success()
+    );
+}

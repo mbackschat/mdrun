@@ -11,14 +11,14 @@ An exit status answers a different question for recording, verification and mana
 | Successful help, version, guide, document editing, inventory or preview | `0` |
 | `verify`: recorded output matches | `0` |
 | `verify`: changed recorded output or execution/document error | `1` |
-| `sync` | `0` for success, `1` for errors or stale excerpts with `--check` |
+| `sync` | `0` for success, `1` for errors, stale excerpts or unmet include requirements with `--check` |
 | Invalid CLI usage | `2` from clap |
 | `exec` | Executed program's exit status; `255` for signal termination on supported Unix platforms |
 | `session` | Author's exit status, or `128 + signal` for a signalled author, when session health/cleanup succeeds; `1` for infrastructure or uncertain cleanup failure |
 | Forwarded binding executable | Application status, including native signal termination for a signalled cold process; `125` on forwarding/control failure |
 | `verify-many` | `0` only when all requested documents and batch cleanup succeed; otherwise `1` |
 
-`exec` records output even for a nonzero program status, so it can capture an expected failure. `verify` checks output, not application exit status, and does not undo side effects. A matching error demonstration can therefore verify successfully. An executed program may itself return `1`, `2` or `125`; the number alone does not identify a failure in mdrun.
+`exec` records output even for a nonzero program status, so it can capture an expected failure. `verify` checks output, not application exit status, and does not undo side effects. A matching error demonstration can therefore verify successfully. On a mismatch the diff shows the block interpreter's exit code or termination signal. For a shell pipeline this is the shell's result, which can hide earlier failures. An executed program may itself return `1`, `2` or `125`; the number alone does not identify a failure in mdrun.
 
 For managed execution, inspect the report as well as the command result. Reports distinguish application results from infrastructure and cleanup failures; use `mdrun guide sessions` for version 1 field meanings and cold-reason keys.
 
@@ -36,7 +36,7 @@ A session invocation preserves separate stdout/stderr unless the caller merges t
 - Use `init` for a new destination; it refuses an existing file. `note`, `exec`, `image` and `pop` edit the selected document.
 - Choose `verify --output` deliberately. Ordinary verification leaves the input unchanged, but an output copy may replace an existing destination. Selecting the input path itself explicitly permits an in-place update.
 - Find copied images beside the document. Removing an image's Markdown entry leaves the copied file in place.
-- Resolve `sync` includes relative to each page. The command reads local Markdown without replay or remote delivery. Use `--check` to print differences on stdout without writing. Review included paths before sharing the result.
+- Resolve `sync` includes relative to each page. The command reads local Markdown without replay or remote delivery. Use `--check` to print differences on stdout without writing. Add `--require-include SPEC` to require one matching directive per page. Run `mdrun guide sync` for named regions and recovery. Review included paths before sharing the result.
 - Supply the binding path explicitly. mdrun does not search ancestor directories for a binding.
 - Keep report paths distinct from the binding, verification inputs and selected output, including through symlinks or hard links. Complete reports replace their destination through a temporary file and rename; a publication error fails the command.
 - Use the reported status path to investigate uncertain cleanup. Managed sessions create private temporary state with protected credentials; successful cleanup removes it, while uncertain cleanup can retain it.

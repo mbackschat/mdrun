@@ -82,6 +82,53 @@ A section includes its subheadings and ends just before the next heading at the 
 
 Sources can be ordinary Markdown. Heading levels, link destinations and image paths stay as written. Check that they work from the destination. Use `source` to show literal Markdown. mdrun chooses a fence longer than the backticks inside it. The command ignores instructions inside backtick and tilde fences.
 
+## Require a named region
+
+Suppose an add-on needs the introduction from your project guide. A heading selects too much because the same section also contains build instructions. And if someone deletes the whole copy, ordinary `--check` has nothing left to check.
+
+Write the following Markdown in `guide.md`. The two comments name the part you want to share. You can rename the visible heading later.
+
+```markdown
+<!-- mdrun:region intro -->
+## Getting started
+
+Run the sample in an empty directory.
+<!-- /mdrun:region intro -->
+
+Only maintainers need the build instructions below.
+```
+
+Create the `addon` directory and put this line in `addon/README.md`.
+
+```markdown
+<!-- mdrun:include ../guide.md region=intro -->
+```
+
+Run both commands from the directory containing `guide.md`. The first publishes the introduction. Put the second in CI so the requirement survives edits to the page.
+
+```sh
+mdrun sync addon/README.md
+mdrun sync --check --require-include '../guide.md region=intro' addon/README.md
+```
+
+The check succeeds quietly. Here is the resulting `addon/README.md`.
+
+```markdown
+<!-- mdrun:include ../guide.md region=intro checksum=1d3620d81bd6b3cc -->
+
+## Getting started
+
+Run the sample in an empty directory.
+
+<!-- /mdrun:include -->
+```
+
+Try deleting the entire generated block, including both comments. Ordinary `mdrun sync addon/README.md --check` still succeeds. The required check exits 1 and identifies the missing include. Restore the opening line and run sync again.
+
+- **Choose a range.** Use either `#section-id` or `region=NAME`. Give the selected region exactly one matching pair of unindented comments. Use case-sensitive ASCII letters, digits, dots, underscores or hyphens. Keep regions separate. Nested, mismatched and unclosed markers fail the selection. Markers in fenced examples are ignored.
+- **Match the directive.** Quote the entire payload without the checksum. Include the final word `source` if you want literal Markdown. Both paths resolve from the destination, so `./../guide.md` and `../guide.md` identify the same source here.
+- **Check every page.** Each `--require-include` needs exactly one active match on each named page. Repeat the flag for more requirements. All other includes must still be fresh. The check writes nothing.
+
 ## Update safely
 
 - **Review paths first.** Even `--check` can display local file contents. A relative path can leave the project through `..` or a symlink. Use trusted pages and inspect the diff before sharing it.

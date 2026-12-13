@@ -51,7 +51,7 @@
 [10.91,"o","ed.m"]
 [11.0,"o","d"]
 [11.3,"o","\r\n"]
-[11.55,"o","    block 2:\r\n      expected: 85\r\n      actual:   55\r\n    block 5:\r\n      expected: alice@example.org\r\n    martin@example.org\r\n      actual:   alice@example.org\r\n"]
+[11.55,"o","    block 2 (exit 0):\r\n      expected: 85\r\n      actual:   55\r\n    block 5 (exit 0):\r\n      expected: alice@example.org\r\n    martin@example.org\r\n      actual:   alice@example.org\r\n"]
 [15.95,"o","\u001b[?25l\u001b[2J\u001b[H\r\n  \u001b[1;36mmdrun\u001b[0m   \u001b[1;37m03   The numbers match. The explanation still needs review.\u001b[0m\r\n\r\n"]
 [16.45,"o","  \u001b[1;32m$\u001b[0m "]
 [16.54,"o","mdru"]

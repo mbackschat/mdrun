@@ -85,7 +85,7 @@ mdrun list demo.md
 mdrun verify demo.md --output candidate.md
 ```
 
-`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1; `candidate.md` contains updated captures. Here is the updated result in `candidate.md`.
+`verify` executes all recognized code blocks except image blocks and compares captured bytes wherever recorded output is present. If output changed, it prints a diff and exits 1. Each block number in the diff includes the interpreter's exit code or termination signal. Here `basename` succeeds even though its output changed. Here is the updated result in `candidate.md`.
 
 ````markdown
 ```output

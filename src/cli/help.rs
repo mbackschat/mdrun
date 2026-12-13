@@ -12,7 +12,7 @@ Replay can change files. Inspect unfamiliar commands with list and preview.
 
 Learn more:
   mdrun COMMAND --help            Syntax and examples
-  mdrun guide TOPIC --sections    List IDs for documents, sessions or reference
+  mdrun guide TOPIC --sections    List sections of an offline guide
   mdrun guide TOPIC --section ID  Read one section offline";
 
 pub const INIT: &str = "Example:
@@ -56,7 +56,13 @@ pub const SYNC: &str = "Put this line in README.md, then run the commands below:
 
 Paths are relative to the page. Use docs/demo.md#results for one section.
 Add source before --> to display literal Markdown. Edit the source file.
-sync adds a checksum and end marker, and refuses to replace local edits.";
+sync adds a checksum and end marker, and refuses to replace local edits.
+
+To require that example in CI, even if its comments are deleted:
+  mdrun sync README.md --check --require-include docs/demo.md
+
+Use docs/demo.md region=intro to copy a named part of the source.
+See mdrun guide sync --section require-a-named-region.";
 
 pub const VERIFY: &str = "Examples:
   mdrun verify demo.md
@@ -64,7 +70,8 @@ pub const VERIFY: &str = "Examples:
 
 Replay skips images. Commands without recorded output still run.
 verify checks output only. Program exit codes can differ. Side effects persist.
-A match exits 0 silently. A mismatch prints a diff. Diffs and errors exit 1.
+A match exits 0 silently. A diff shows the block and its interpreter status.
+Diffs and errors exit 1.
 --output writes updated captures even on a mismatch. Review the copy before
 replacing the original. Using the input path as --output updates it in place.
 
@@ -93,6 +100,7 @@ pub const GUIDE: &str = "Examples:
   mdrun guide documents --sections
   mdrun guide documents --section first-recording
   mdrun guide sessions
+  mdrun guide sync --sections
 
 Omit section options to read the whole topic. Repository links point to
 the release tag for this version.";

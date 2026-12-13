@@ -7,8 +7,9 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -16,7 +17,11 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
     let remote_url = std::env::var("SHOWBOAT_REMOTE_URL").ok();
     let remote = remote_url.as_deref();
     match action {
-        Action::Sync { files, check } => return crate::sync::run(files, *check),
+        Action::Sync {
+            files,
+            check,
+            require_include,
+        } => return crate::sync::run(files, *check, require_include),
         Action::Guide {
             topic,
             sections,
@@ -87,7 +92,7 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
                 ],
             );
             stdout(&output)?;
-            return Ok(status);
+            return Ok(status.code().unwrap_or(255));
         }
         Action::Image { file: path, input } => {
             let input = text_arg(input.as_deref())?;
@@ -220,14 +225,22 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
                     is_image: false,
                 } = &block.kind
                 {
-                    let (actual, _) = run_code(lang, code, workdir)
+                    let (actual, status) = run_code(lang, code, workdir)
                         .map_err(|error| format!("executing block {index}: {error}"))?;
                     if let Some(next) = doc.blocks.get(index + 1)
                         && let BlockKind::Output { content } = &next.kind
                         && *content != actual
                     {
-                        differences
-                            .extend_from_slice(format!("block {index}:\n  expected: ").as_bytes());
+                        let outcome = match status.signal() {
+                            Some(signal) => format!("signal {signal}"),
+                            None => format!(
+                                "exit {}",
+                                status.code().expect("wait returned an exit or signal")
+                            ),
+                        };
+                        differences.extend_from_slice(
+                            format!("block {index} ({outcome}):\n  expected: ").as_bytes(),
+                        );
                         differences.extend_from_slice(trim_newlines(content));
                         differences.extend_from_slice(b"\n  actual:   ");
                         differences.extend_from_slice(trim_newlines(&actual));
@@ -412,7 +425,11 @@ fn interpreter(lang: &[u8]) -> Result<PathBuf, String> {
     ))
 }
 
-fn run_code(lang: &[u8], code: &[u8], workdir: Option<&Path>) -> Result<(Vec<u8>, i32), String> {
+fn run_code(
+    lang: &[u8],
+    code: &[u8],
+    workdir: Option<&Path>,
+) -> Result<(Vec<u8>, ExitStatus), String> {
     let context = |error: String| format!("executing {}: {error}", String::from_utf8_lossy(lang));
     let program = interpreter(lang).map_err(context)?;
     let (mut reader, writer) = io::pipe().map_err(|error| context(error.to_string()))?;
@@ -449,5 +466,5 @@ fn run_code(lang: &[u8], code: &[u8], workdir: Option<&Path>) -> Result<(Vec<u8>
         .read_to_end(&mut output)
         .map_err(|error| context(error.to_string()))?;
     let status = child.wait().map_err(|error| context(error.to_string()))?;
-    Ok((output, status.code().unwrap_or(255)))
+    Ok((output, status))
 }

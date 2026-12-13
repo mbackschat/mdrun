@@ -13,11 +13,11 @@ Keep the [gallery](../examples/README.md) runnable and let a reviewer see the sa
 
 ## Inclusion contract
 
-Write `<!-- mdrun:include path.md -->` on a line of its own. An optional `#section-id` on the path selects a heading and its descendants. An optional `source` after the path shows literal Markdown, as the badge example needs. Retain the heading. Keep relative links and heading levels verbatim, so authors can choose excerpts that make sense on the destination page. There is no implicit heading or URL rewriting.
+Write `<!-- mdrun:include path.md -->` on a line of its own. An optional `#section-id` on the path selects a heading and its descendants. Alternatively, [name a region](../guides/sync.md#require-a-named-region) to set both boundaries independently of headings. An optional `source` after the selector shows literal Markdown, as the badge example needs. Retain the heading. Keep relative links and heading levels verbatim, so authors can choose excerpts that make sense on the destination page. There is no implicit heading or URL rewriting.
 
 On insertion add `checksum=…` inside the opening marker and finish with `<!-- /mdrun:include -->`. A generated opener must have a matching end and intact content. This distinguishes a lost end marker from a new request and catches local edits before replacement. Reject ambiguous sections, orphan markers and nested regions. Give the page and line in diagnostics.
 
-Resolve a local source relative to its page. Include ordinary Markdown or show it literally inside a safe fence. Allow a named section and omit generated recording metadata from published excerpts. Preserve surrounding bytes and avoid interpreting example comments inside fences. Validate all requested pages before writing. A check must show differences without changing files. No command execution, remote fetching, nested includes or templates.
+Resolve a local source relative to its page. Include ordinary Markdown or show it literally inside a safe fence. Allow a named section and omit generated recording metadata from published excerpts. Preserve surrounding bytes and avoid interpreting example comments inside fences. Validate all requested pages before writing. A check must show differences without changing files. Each `--require-include` must match one active directive on every page, even when other directives are current. No command execution, remote fetching, nested includes or templates.
 
 ## Remaining qualification
 

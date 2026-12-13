@@ -10,7 +10,7 @@ Status: documentation/help implementation, semantic-reference audit and represen
 | `mdrun -h` | Find a command quickly | Compact capability and command summaries; no full manual dump |
 | `mdrun --help` | Choose and execute a common task | A small working author/verify example, relevant defaults and conditional routes to command help or guides |
 | `mdrun COMMAND --help` | Use one command correctly | Syntax, material defaults, input/output/path rules, examples and observable results; explain interpreter `-c`, captured failures, read-only verification and session terminator where relevant |
-| Embedded task guides | Work offline without locating a checkout | Small, separately selectable document, session and reference topics; one maintained Markdown source per guide |
+| Embedded task guides | Work offline without locating a checkout | Small, separately selectable document, sync, session and reference topics; one maintained Markdown source per guide |
 | `mdrun(1)` and command man pages | Consult installed command reference | Generated command/option reference plus exit statuses, environment, files and focused examples; install with Homebrew/Linux packages and include in archives |
 | JSON inventory/session reports | Automate without scraping presentation | Document existing field meanings, actual route/worker counts and failure interpretation; preserve existing data contracts |
 

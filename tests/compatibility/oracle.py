@@ -265,6 +265,13 @@ def canonical(case, observations, suite="behavior"):
 
 def compare(case, left, right, suite="behavior"):
     expected, actual = canonical(case, left, suite), canonical(case, right, suite)
+    # These four recordings use successful printf commands. Require the exact
+    # diagnostic addition on the candidate and keep both raw observations.
+    if suite == "behavior" and case.name in {
+        "verify-drift", "verify-copy", "verify-same-output-path", "verify-multiple",
+    }:
+        expected[0]["stdout"] = re.sub(rb"(?m)^(block [0-9]+):\n  expected: ",
+                                       rb"\1 (exit 0):\n  expected: ", expected[0]["stdout"])
     if len(expected) != len(actual):
         return ["step count"]
     return [f"step {index + 1}: {key}" for index, (a, b) in enumerate(zip(expected, actual))

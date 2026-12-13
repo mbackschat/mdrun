@@ -160,6 +160,7 @@ fn offline_guides_match_the_maintained_sources_without_creating_files() {
             include_str!("../../docs/guides/README.md"),
             &[
                 ("documents.md", "docs/guides/documents.md"),
+                ("sync.md", "docs/guides/sync.md"),
                 ("sessions.md", "docs/guides/sessions.md"),
                 ("reference.md", "docs/guides/reference.md"),
             ][..],
@@ -186,6 +187,17 @@ fn offline_guides_match_the_maintained_sources_without_creating_files() {
                     "docs/plans/session-protocol.md",
                 ),
                 ("../sdk-distribution.md", "docs/sdk-distribution.md"),
+            ],
+        ),
+        (
+            Some("sync"),
+            include_str!("../../docs/guides/sync.md"),
+            &[
+                ("../../README.md", "README.md"),
+                ("../examples/basename.md", "docs/examples/basename.md"),
+                ("documents.md", "docs/guides/documents.md"),
+                ("showboat-migration.md", "docs/guides/showboat-migration.md"),
+                ("verification.md", "docs/guides/verification.md"),
             ],
         ),
         (
@@ -233,6 +245,12 @@ fn guide_sections_list_maintained_headings_and_return_fenced_source() {
             "cold-route-reasons\tCold route reasons",
         ),
         (
+            "sync",
+            "## Publish a first example\n",
+            "## Catch an outdated explanation\n",
+            "publish-a-first-example\tPublish a first example",
+        ),
+        (
             "reference",
             "## Exit status\n",
             "## Input and output\n",
@@ -247,10 +265,21 @@ fn guide_sections_list_maintained_headings_and_return_fenced_source() {
         let full = fixture.run(&["guide", topic]);
         assert!(full.status.success(), "{:?}", full.stderr);
         let full = String::from_utf8(full.stdout).unwrap();
-        let titles: Vec<_> = full
-            .lines()
-            .filter_map(|line| line.strip_prefix("## "))
-            .collect();
+        let titles: Vec<_> = if topic == "sync" {
+            // The named-region example also contains fenced level-two headings.
+            vec![
+                "Publish a first example",
+                "Catch an outdated explanation",
+                "Choose what readers see",
+                "Require a named region",
+                "Update safely",
+                "Adopt this in CI",
+            ]
+        } else {
+            full.lines()
+                .filter_map(|line| line.strip_prefix("## "))
+                .collect()
+        };
         let indexed_titles: Vec<_> = index
             .lines()
             .map(|line| line.split_once('\t').unwrap().1)
@@ -416,7 +445,7 @@ fn root_help_recipe_records_output_and_exposes_a_changed_command() {
     assert_eq!(mismatch.status.code(), Some(1));
     assert_eq!(
         mismatch.stdout,
-        b"block 2:\n  expected: sales\n  actual:   sales.csv\n"
+        b"block 2 (exit 0):\n  expected: sales\n  actual:   sales.csv\n"
     );
     assert_eq!(fs::read_to_string(document).unwrap(), changed);
 }

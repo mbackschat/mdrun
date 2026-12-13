@@ -7,6 +7,7 @@ When repeated commands spend time starting the same application, a managed sessi
 | Command | Use it for |
 | --- | --- |
 | `mdrun guide documents` | Record a walkthrough, inspect its commands and check its results after a change |
+| `mdrun guide sync` | Publish an excerpt, require it in CI and recover from local edits |
 | `mdrun guide sessions` | Reuse a prepared JVM, Node or Python application and check execution and cleanup |
 | `mdrun guide reference` | Look up exit statuses, input/output, paths, files, environment and remote delivery |
 
@@ -14,4 +15,4 @@ To read a whole topic, run `mdrun guide sessions` and look for “Cold route rea
 
 List section identifiers with `mdrun guide sessions --sections`, then read one section with `mdrun guide sessions --section cold-route-reasons`. For SDK setup, use `mdrun guide sessions --section what-you-prepare` to find the binding example, adapter requirements and version-matched SDK links. Omit the options for the full topic.
 
-All three guides are included in the installed executable and work offline. Links in terminal output target the tag for the executable’s version. Use `mdrun COMMAND --help` for a command's syntax and examples. The maintained Markdown sources are [documents](documents.md), [sessions](sessions.md) and [reference](reference.md).
+All four guides are included in the installed executable and work offline. Links in terminal output target the tag for the executable’s version. Use `mdrun COMMAND --help` for a command's syntax and examples. The maintained Markdown sources are [documents](documents.md), [sync](sync.md), [sessions](sessions.md) and [reference](reference.md).

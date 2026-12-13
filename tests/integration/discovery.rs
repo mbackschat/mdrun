@@ -105,7 +105,7 @@ fn inventory_uses_replay_indices_and_includes_unpaired_legacy_commands() {
     assert_eq!(verified.status.code(), Some(1));
     assert_eq!(
         verified.stdout,
-        b"block 2:\n  expected: stale\n  actual:   first\n"
+        b"block 2 (exit 0):\n  expected: stale\n  actual:   first\n"
     );
     assert_eq!(inventory[0]["block"], 2);
     assert_eq!(fs::read(fixture.0.join("replayed")).unwrap(), b"second\n");

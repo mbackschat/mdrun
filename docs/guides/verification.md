@@ -41,7 +41,7 @@ exit=1
 ```
 ````
 
-Remove just `-e` in the recorded command and verify again. The first output line still matches, but the second changes to `exit=0`. That difference makes verification fail. The final `printf` itself succeeds, so the recorded text is where the jq failure is visible.
+Remove just `-e` in the recorded command and verify again. The first output line still matches, but the second changes to `exit=0`. That difference makes verification fail. The diff header shows the shell's exit status. The final `printf` succeeds in both cases, so you need the captured status to see what happened to jq.
 
 ## Check recordings in CI
 
@@ -65,7 +65,7 @@ Ordinary checks need no adapter. For independent documents that share a prepared
 
 ## How this project checks the gallery
 
-The [README](../../README.md#keep-a-readme-up-to-date) includes the badge walkthrough and two sections from the payment notebook. Source CI runs `mdrun sync README.md --check` to catch stale copies without executing the page. [Try the publishing workflow](sync.md).
+The [README](../../README.md#keep-a-readme-up-to-date) includes the badge walkthrough and two sections from the payment notebook. Source CI uses `mdrun sync README.md --check` with a separate `--require-include` for each of those three excerpts. Deleting a copy, duplicating it or leaving it stale fails the check without executing the page. [Try the publishing workflow](sync.md).
 
 [Source qualification](../../.github/workflows/qualification.yml) runs the [local recording checks](../../tests/check_recordings.py) on Linux. They compare the recorded answers with separate expectations and replay the commands, including a real HTTP lookup on a temporary local server. A separate test changes one invoice and checks both new answers. The [badge check](../../tests/integration/bootstrap.rs) exercises the README setup, both tables and an intentional disclosure using fictional addresses. The [warm Python example](../../examples/warm-sqlite-utils/README.md) checks the same eight queries with and without worker reuse.
 

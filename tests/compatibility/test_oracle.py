@@ -35,6 +35,17 @@ class OracleTests(unittest.TestCase):
         self.assertTrue({"exec-binary", "exec-nonzero", "verify-copy", "workdir-middle",
                          "remote-workflow-503", "extract-reconstruction"} <= behavior)
 
+    def test_mismatch_header_requires_the_observed_status_and_exact_output(self):
+        case = Case("verify-drift", {}, [Step(["verify", "doc.md"])])
+        upstream = self.observation(b"block 1:\n  expected: stale\n  actual:   hello\n")
+        product = self.observation(b"block 1 (exit 0):\n  expected: stale\n  actual:   hello\n")
+        self.assertEqual(compare(case, upstream, product), [])
+        self.assertTrue(compare(case, upstream, product, suite="upstream"))
+        self.assertTrue(compare(case, upstream, upstream))
+        for old, new in [(b"exit 0", b"exit 17"), (b"block 1", b"block 2"), (b"hello", b"hello ")]:
+            changed = self.observation(product[0]["stdout"].replace(old, new))
+            self.assertTrue(compare(case, upstream, changed))
+
     def test_extract_projection_preserves_quoted_program_names_and_rejects_invalid_quoting(self):
         case = Case("extract-projection", {}, [Step(["extract", "doc.md"])])
         left = self.observation(b"showboat init doc.md Example\nshowboat note doc.md 'literal showboat\nshowboat remains quoted'\n")

@@ -14,10 +14,28 @@ fn is_marker(line: &str) -> bool {
     line.starts_with("<!-- mdrun:include") || line.starts_with("<!-- /mdrun:include")
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Selection<'a> {
+    Whole,
+    Section(&'a str),
+    Region(&'a str),
+}
+
+fn region_name(name: &str) -> Result<&str, String> {
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+    {
+        return Err(format!("invalid region name {name:?}"));
+    }
+    Ok(name)
+}
+
 struct Request<'a> {
     spec: &'a str,
     path: &'a str,
-    section: Option<&'a str>,
+    selection: Selection<'a>,
     literal: bool,
     checksum: Option<&'a str>,
 }
@@ -32,24 +50,37 @@ impl<'a> Request<'a> {
             Some((spec, hash)) => (spec, Some(hash)),
             None => (args, None),
         };
+        Self::from_spec(spec, checksum)
+    }
+
+    fn from_spec(spec: &'a str, checksum: Option<&'a str>) -> Result<Self, String> {
         let literal = spec.ends_with(" source");
         let target = spec.strip_suffix(" source").unwrap_or(spec);
-        let (path, section) = match target.split_once('#') {
-            Some((path, id)) if !id.is_empty() => (path, Some(id)),
-            Some(_) => return Err("empty section identifier".into()),
+        let (target, region) = match target.split_once(" region=") {
+            Some((target, name)) => (target, Some(region_name(name)?)),
             None => (target, None),
+        };
+        let (path, selection) = match (target.split_once('#'), region) {
+            (Some(_), Some(_)) => return Err("choose either #section or region=NAME".into()),
+            (Some((_, "")), _) => return Err("empty section identifier".into()),
+            (Some((path, id)), None) => (path, Selection::Section(id)),
+            (None, Some(name)) => (target, Selection::Region(name)),
+            (None, None) => (target, Selection::Whole),
         };
         if path.is_empty()
             || Path::new(path).is_absolute()
             || target.contains(char::is_whitespace)
             || target.contains([':', '<', '>', '\\'])
         {
-            return Err("expected a relative local path with optional #section and source".into());
+            return Err(
+                "expected a relative local path with optional #section or region=NAME and source"
+                    .into(),
+            );
         }
         Ok(Self {
             spec,
             path,
-            section,
+            selection,
             literal,
             checksum,
         })
@@ -70,8 +101,8 @@ impl<'a> Request<'a> {
             ));
         }
         let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let content = excerpt::render(&raw, self.section, self.literal)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let content = excerpt::render(&raw, self.selection, self.literal)
+            .map_err(|e| format!("{}: {e}", self.spec))?;
         let body = format!("\n{content}\n\n");
         Ok(format!(
             "{OPEN}{} checksum={} -->\n{body}{CLOSE}",
@@ -101,16 +132,49 @@ struct Edit {
     replacement: String,
 }
 
-fn edits(page: &Path, text: &str, targets: &Targets) -> Result<Vec<Edit>, String> {
+fn edits(
+    page: &Path,
+    text: &str,
+    targets: &Targets,
+    required: &[String],
+) -> Result<Vec<Edit>, String> {
     let parent = page.parent().unwrap_or(Path::new(""));
+    let resolve = |request: &Request| fs::canonicalize(parent.join(request.path));
+    let mut requirements = Vec::new();
+    for spec in required {
+        let request = Request::from_spec(spec, None)
+            .map_err(|e| format!("{}: invalid required include {spec:?}: {e}", page.display()))?;
+        let path = resolve(&request)
+            .map_err(|e| format!("{}: required include {spec:?}: {e}", page.display()))?;
+        requirements.push((request, path, 0));
+    }
     let mut edits = Vec::new();
     let mut lines = markdown::lines(text).enumerate();
     while let Some((number, (start, line, prose))) = lines.next() {
         if !prose || !is_marker(line) {
             continue;
         }
-        let diagnostic = |msg: &str| format!("{}:{}: {msg}", page.display(), number + 1);
+        let diagnostic = |msg: &str| {
+            let error = format!("{}:{}: {msg}", page.display(), number + 1);
+            if required.is_empty() {
+                error
+            } else {
+                format!("{error} (required: {})", required.join(", "))
+            }
+        };
         let request = Request::parse(line.trim_end()).map_err(|e| diagnostic(&e))?;
+        if !requirements.is_empty() {
+            let path =
+                resolve(&request).map_err(|e| diagnostic(&format!("{}: {e}", request.spec)))?;
+            for (expected, source, count) in &mut requirements {
+                if path == *source
+                    && request.selection == expected.selection
+                    && request.literal == expected.literal
+                {
+                    *count += 1;
+                }
+            }
+        }
         let newline = if line.ends_with("\r\n") { "\r\n" } else { "\n" };
         let mut last = (start, line);
         if let Some(expected) = request.checksum {
@@ -139,6 +203,15 @@ fn edits(page: &Path, text: &str, targets: &Targets) -> Result<Vec<Edit>, String
             });
         }
     }
+    for (expected, _, count) in requirements {
+        if count != 1 {
+            return Err(format!(
+                "{}: expected exactly one include {:?}, found {count}",
+                page.display(),
+                expected.spec
+            ));
+        }
+    }
     Ok(edits)
 }
 
@@ -150,7 +223,15 @@ struct Change<'a> {
 }
 
 impl Change<'_> {
-    fn show(&self, out: &mut impl Write) -> io::Result<()> {
+    fn show(&self, out: &mut impl Write, required: &[String]) -> io::Result<()> {
+        if !required.is_empty() {
+            writeln!(
+                out,
+                "{}: required: {}",
+                self.page.display(),
+                required.join(", ")
+            )?;
+        }
         for edit in &self.edits {
             let before = &self.before[edit.span.clone()];
             writeln!(out, "{}:{}:", self.page.display(), edit.line)?;
@@ -201,7 +282,7 @@ impl Change<'_> {
     }
 }
 
-pub fn run(files: &[PathBuf], check: bool) -> Result<i32, String> {
+pub fn run(files: &[PathBuf], check: bool, required: &[String]) -> Result<i32, String> {
     let mut targets = Targets::new();
     let mut pages = Vec::new();
     for page in files {
@@ -217,7 +298,7 @@ pub fn run(files: &[PathBuf], check: bool) -> Result<i32, String> {
     let mut changes = Vec::new();
     for (page, info) in pages {
         let before = fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
-        let edits = edits(page, &before, &targets)?;
+        let edits = edits(page, &before, &targets, required)?;
         if !edits.is_empty() {
             if !check {
                 if info.permissions().readonly() {
@@ -238,7 +319,7 @@ pub fn run(files: &[PathBuf], check: bool) -> Result<i32, String> {
     }
     for change in &changes {
         if check {
-            change.show(&mut io::stdout().lock())
+            change.show(&mut io::stdout().lock(), required)
         } else {
             change.publish()
         }

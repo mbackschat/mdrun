@@ -100,7 +100,7 @@ mdrun verify badges.md
 Now change `-c city` to `-c email` in your copy of `badges.md`. Leave the recorded output alone and rerun `mdrun verify badges.md`. Both versions return two columns and two guests. The **values** reveal what went wrong.
 
 ```text
-block 5:
+block 5 (exit 0):
   expected: name    city
 ------  ------
 Alice   Berlin
@@ -111,7 +111,7 @@ Alice   alice@example.org
 Bob     bob@example.org
 ```
 
-mdrun exits with status `1` and leaves the document untouched. Restore `-c city` and verify again. [Record this walkthrough yourself](#record-a-walkthrough) or [run a longer version in one Python worker](#try-it-with-python).
+The shell exited successfully (`exit 0`), but the output changed. mdrun exits with status `1` and leaves the document untouched. Restore `-c city` and verify again. [Record this walkthrough yourself](#record-a-walkthrough) or [run a longer version in one Python worker](#try-it-with-python).
 
 ### Keep a living notebook
 
@@ -181,10 +181,10 @@ mdrun verify reminders.md
 Martin pays the outstanding 30. In your copy of `invoices.sql`, change `('martin@example.org', 30, 0)` to `('martin@example.org', 30, 1)`. The last field marks the invoice as paid. Leave the notebook alone and run `mdrun verify reminders.md` again.
 
 ```text
-block 2:
+block 2 (exit 0):
   expected: 85
   actual:   55
-block 5:
+block 5 (exit 0):
   expected: alice@example.org
 martin@example.org
   actual:   alice@example.org
@@ -246,6 +246,14 @@ The result is the [walkthrough shown above](#demonstrate-a-cli-feature), includi
 **Two checks catch different mistakes.** If a new sqlite-utils release changes `--table` formatting, replay with that release flags the difference. The README can still match the old recording exactly.
 
 Once you fix and verify the recording, `mdrun sync README.md --check` shows where the README still has the old example. Review the diff, run `mdrun sync README.md` and check again. Neither sync command runs the examples.
+
+If someone removes the whole excerpt, the ordinary check has nothing to compare. Require the exact include in CI so a missing or duplicate copy also fails.
+
+```sh
+mdrun sync README.md --check --require-include 'docs/examples/badges.md source'
+```
+
+To share just part of a section, [mark a named region](docs/guides/sync.md#require-a-named-region) in the source. Run `mdrun guide sync --sections` to find the instructions offline.
 
 [Try it with a small page and see the generated Markdown](docs/guides/sync.md) or [see how this project checks its recordings](docs/guides/verification.md#how-this-project-checks-the-gallery).
 
@@ -550,7 +558,7 @@ The build produces `target/release/mdrun`. To use it even with Homebrew’s vers
 | Find a command quickly | `mdrun -h` |
 | Try a complete recording and replay | `mdrun --help` |
 | Look up a command's options | `mdrun verify --help` |
-| Read an offline guide | `mdrun guide documents`, `mdrun guide sessions` or `mdrun guide reference` |
+| Read an offline guide | `mdrun guide documents`, `mdrun guide sync`, `mdrun guide sessions` or `mdrun guide reference` |
 | Read the installed manuals | `man mdrun` or `man mdrun-verify` with packaged installs |
 | Browse guide sections | `mdrun guide sessions --sections` |
 | Check the excerpts on this page | `mdrun sync README.md --check` from the project root |
@@ -570,7 +578,7 @@ See the [document guide](docs/guides/documents.md) for examples and the [referen
 | Include an image | `image FILE [INPUT]` | Copy an image beside the document and append its reference |
 | Undo the last entry | `pop FILE` | Remove the final note or code/output pair |
 | Check the recording | `verify FILE` | Replay and compare recorded output |
-| [Maintain a page](docs/guides/sync.md) | `sync FILE... [--check]` | Refresh excerpts or check for differences without writing |
+| [Maintain a page](docs/guides/sync.md) | `sync FILE... [--check] [--require-include SPEC]` | Refresh excerpts or check for differences without writing |
 | Recreate the authoring commands | `extract FILE` | Print a shell script to inspect before running |
 | Discover commands | `list FILE...` | Show an inventory, optionally filtered or JSON |
 | Inspect one command | `preview FILE BLOCK` | Print complete fenced source without execution |

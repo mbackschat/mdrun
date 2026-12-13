@@ -12,6 +12,8 @@ const GUIDE_BASE: &str = concat!(
 pub enum Topic {
     /// Create, inspect, correct and verify executable Markdown.
     Documents,
+    /// Publish local Markdown excerpts and check for drift.
+    Sync,
     /// Reuse an application and check routing and cleanup.
     Sessions,
     /// Exit codes, I/O, paths, environment and remote delivery.
@@ -22,6 +24,7 @@ fn text(topic: Option<Topic>) -> &'static str {
     match topic {
         None => include_str!("../docs/guides/README.md"),
         Some(Topic::Documents) => include_str!("../docs/guides/documents.md"),
+        Some(Topic::Sync) => include_str!("../docs/guides/sync.md"),
         Some(Topic::Sessions) => include_str!("../docs/guides/sessions.md"),
         Some(Topic::Reference) => include_str!("../docs/guides/reference.md"),
     }
@@ -108,7 +111,7 @@ fn write_prose_links(mut line: &str, base: &Url, output: &mut String) {
             output.push_str(remaining);
             return;
         };
-        let path = destination.split('#').next().unwrap_or_default();
+        let path = destination.split(['#', '?']).next().unwrap_or_default();
         if path.ends_with(".md")
             && !path.starts_with('/')
             && !path.contains([':', '\\'])
