@@ -28,6 +28,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Check published README excerpts
+        run: target/debug/mdrun sync README.md --check
       - name: Replay local recordings and check the payment change
         if: matrix.os == 'ubuntu-24.04'
         timeout-minutes: 4

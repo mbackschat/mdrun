@@ -6,7 +6,7 @@ Publication, 2026-11-16: the owner's instruction to release superseded the earli
 
 ## Unreleased changes
 
-- [Living documentation](plans/living-documentation.md) sequences recording checks, external tool checks, local Markdown inclusion and adoption in the README.
+- [Living documentation](plans/living-documentation.md) adds [local Markdown inclusion](guides/sync.md) to the README and separate [checks for recorded results and stale copies](guides/verification.md#how-this-project-checks-the-gallery). Local implementation and review are complete. Hosted checks remain pending the [dependency gate](security.md#dependency-quarantine).
 
 - [CLI help](plans/usability.md) uses a [filename example](examples/basename.md) to show a matching replay and a mismatch, points to individual guide sections and groups the verification options that require a binding.
 - [Managed execution](guides/sessions.md) handles macOS null-device redirection and reports native descriptor failures when the client can deliver them. The optional [invocation trace](guides/sessions.md#reading-an-invocation-trace) keeps call timings separate from frozen version-1 reports. It does not record batch custody or establish the cause of the [open publication timeout](#open-simplification-findings).

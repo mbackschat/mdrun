@@ -36,6 +36,7 @@ Check the comparison tables yourself. The total code count goes from 29 to 30. T
 
 - **Authoring scripts.** `mdrun extract` prints commands to create a fresh recording. Review the script and its destination before running it. It will execute commands again and needs the original inputs, including source images.
 - **Screenshots.** Supply the picture with your browser or capture tool. [Attach the existing file](../examples/orders/README.md#attach-a-picture) and check important UI text with a separate command. Verification skips the image block.
+- **Copied examples.** With a development build, [publish a reviewed recording](sync.md) in another page. The source keeps its Showboat date and ID. Check the published copy with `sync --check` and the recording itself with `verify`.
 - **Performance.** Ordinary replay needs no application changes. If startup dominates, try a [JVM walkthrough with Gradle](../../examples/gradle-jvm/README.md) or the [Python demo](../examples/warm-python.md). Both compare fresh processes with a reusable worker on the same document. For a guide that calls `java -jar` directly, [check how the command reaches the worker](../../sdk/jvm/README.md#which-commands-reach-the-worker) before writing an adapter.
 
 See [what mdrun adds](../../README.md#what-mdrun-adds-to-showboat) for discovery, offline help and managed execution, and the [compatibility record](../plans/compatibility.md) for the tested baseline and intentional differences.

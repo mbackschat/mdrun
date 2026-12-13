@@ -2,13 +2,14 @@
 
 Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). The [example gallery](examples/README.md) lists the tools, inputs and replay commands for each recording. The [offline guide index](guides/README.md) lists the three topics built into mdrun.
 
-The gallery recordings work with [mdrun 0.1.0](../README.md#install-and-get-help). [Unreleased options](../CHANGELOG.md#unreleased) for guide sections, match excerpts and tracing require a development build.
+The gallery recordings work with [mdrun 0.1.0](../README.md#install-and-get-help). [Unreleased features](../CHANGELOG.md#unreleased) including `sync`, guide sections, match excerpts and tracing require a development build.
 
 ## Write and check demonstrations
 
 | Task | Read |
 | --- | --- |
 | Write Markdown by hand, capture output or update a recording | [Document guide](guides/documents.md) |
+| Publish a reviewed excerpt and catch stale copies | [Keep a page in sync](guides/sync.md) |
 | Design a CLI example and review a coding agent’s handoff | [Authoring walkthroughs](guides/authoring.md) and [agent prompts](../README.md#ask-a-coding-agent) |
 | Extend a SQLite and jq analysis and test a threshold | [Living notebooks](guides/living-notebooks.md) |
 | Diagnose a missing row even when the total matches | [SQL investigation](examples/investigation.md) |

@@ -460,6 +460,19 @@ fn readme_fixture() -> Fixture {
 
 #[test]
 fn readme_examples_show_the_retained_commands_and_captures() {
+    let published: Vec<_> = README
+        .lines()
+        .filter_map(|line| line.strip_prefix("<!-- mdrun:include "))
+        .filter_map(|spec| spec.split_once(" checksum=").map(|(target, _)| target))
+        .collect();
+    assert_eq!(
+        published,
+        [
+            "docs/examples/locmetry.md source",
+            "docs/examples/reminders.md#how-much-is-outstanding source",
+            "docs/examples/reminders.md#who-should-hear-from-us source",
+        ]
+    );
     let (title, body) = TOUR.split_once("\n\n").unwrap();
     let (_, content) = body.split_once("\n\n").unwrap();
     assert_eq!(
@@ -473,6 +486,9 @@ fn readme_examples_show_the_retained_commands_and_captures() {
     assert!(TOUR.starts_with(&format!("{excerpt}\n")));
     let notebook = readme_fragment("### Keep a living notebook", "````markdown");
     assert!(NOTEBOOK.contains(notebook));
+    let recipients = readme_fragment("## How much is outstanding?", "````markdown");
+    assert!(NOTEBOOK.contains(recipients));
+    assert!(recipients.contains("alice@example.org\nmartin@example.org"));
     assert!(NOTEBOOK.contains("```output\n85\n```"));
     assert!(NOTEBOOK.contains("```output\nalice@example.org\nmartin@example.org\n```"));
 }

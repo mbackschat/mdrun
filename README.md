@@ -20,6 +20,7 @@ To try an example, run the individual document named in its instructions. This R
 | --- | --- | --- |
 | [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Does the production filter exclude a test beside the code it tests? | mdrun and LOCmetry |
 | [Keep a living notebook](#keep-a-living-notebook) | A customer pays. How much is still due, and who needs a reminder? | mdrun, SQLite and jq |
+| [Keep a README up to date](#keep-a-readme-up-to-date) | Does the page still show the reviewed example? | mdrun development build |
 | [Inspect a notebook](#inspect-a-notebook-with-mdrun) | Find and read a command without executing it | mdrun alone |
 | [Already using Showboat?](#already-using-showboat) | Replay an existing guide and see what mdrun adds | mdrun and the tools your guide calls |
 
@@ -34,6 +35,8 @@ Simon Willison [created Showboat to help coding agents demonstrate their work](h
 [LOCmetry](https://github.com/mbackschat/locmetry) counts source lines by language and purpose. Imagine reviewing its `--table-purpose` option. A test file sits right beside the application code in `src/`. Does selecting `production` still leave the test out?
 
 The [recorded walkthrough](docs/examples/locmetry.md) uses a tiny shop with one line of production code and two lines of tests. Both files are JavaScript. Here is the Markdown you could put in the pull request.
+
+<!-- mdrun:include docs/examples/locmetry.md source checksum=bed35b29deec2cd3 -->
 
 ````markdown
 # How much code ships?
@@ -70,6 +73,8 @@ locmetry shop --no-user-config --tables-only --table-purpose production
  Total           1      1     1 │        0       0 │      0.0%
 ```
 ````
+
+<!-- /mdrun:include -->
 
 Read the **Code** column. The first table counts all three lines and splits them into one production line and two test lines. The second table contains just one line in one file. That’s the distinction the reviewer needed to see.
 
@@ -127,9 +132,15 @@ Restore `production` and verify again. The two files have different lengths prec
 
 Alice has two unpaid invoices. Bob has paid. Martin has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
 
-You can put your usual reporting command in a shell block. In this [payment notebook](docs/examples/reminders.md), SQLite reads [four invoices and a query](docs/examples/invoices.sql), groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up.
+In the [payment notebook](docs/examples/reminders.md), SQLite reads [four invoices and a query](docs/examples/invoices.sql), groups unpaid invoices by customer and sends the balances to jq as JSON. Here are the two sections of the notebook as Markdown.
+
+<!-- mdrun:include docs/examples/reminders.md#how-much-is-outstanding source checksum=6b48ab265f4d5327 -->
 
 ````markdown
+## How much is outstanding?
+
+The query calls each balance `due`. Use jq to add the balances.
+
 ```sh
 sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
   jq 'map(.due) | add'
@@ -138,11 +149,19 @@ sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
 ```output
 85
 ```
+
+Alice owes 40 + 15 and Martin owes 30. Bob has paid, so the total is 85.
 ````
 
-Alice owes 40 + 15 and Martin owes 30. That accounts for all **85**. Now use the same query to get one address per customer. The `-r` option prints plain text.
+<!-- /mdrun:include -->
+
+<!-- mdrun:include docs/examples/reminders.md#who-should-hear-from-us source checksum=606d7d1d5da36a6b -->
 
 ````markdown
+## Who should hear from us?
+
+Read each email address. The `-r` option prints it without JSON quotes.
+
 ```sh
 sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
   jq -r '.[].email'
@@ -152,9 +171,13 @@ sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
 alice@example.org
 martin@example.org
 ```
+
+Alice appears once even though she has two unpaid invoices.
 ````
 
-Alice appears only once. The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file, so you can reproduce the analysis without a running database or a persistent interpreter.
+<!-- /mdrun:include -->
+
+The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file.
 
 #### Run the notebook
 
@@ -216,6 +239,28 @@ The same difference in output can call for two very different decisions.
 For either kind of review, share the exact inputs, tool versions and starting directory. A matching replay establishes that the recorded output was reproduced. Reviewers still need to check correctness, file effects and the origin of the evidence.
 
 Want to ask a follow-up question? [Find customers who owe at least 50](docs/guides/living-notebooks.md), then [investigate how a report can lose a customer while keeping the right total](docs/examples/investigation.md).
+
+### Keep a README up to date
+
+The [LOCmetry walkthrough](docs/examples/locmetry.md) belongs in a pull request and on this page. Copy it by hand and the next edit leaves two versions to maintain. Even if the walkthrough passes `mdrun verify`, the README could still show an obsolete option.
+
+**`sync` requires a [development build](#install-and-get-help).** The published 0.1.0 binary lacks this command. Put one line where the example belongs in your README. The path starts at the page’s directory.
+
+```markdown
+<!-- mdrun:include docs/examples/locmetry.md source -->
+```
+
+```sh
+mdrun sync README.md
+```
+
+The result is the [walkthrough shown above](#demonstrate-a-cli-feature), including both tables. The word `source` displays the Markdown in a code block readers can copy. In the local file, mdrun adds a checksum to the opening comment and a closing comment after the excerpt. This page also includes each notebook answer from its own section.
+
+**Two checks catch different mistakes.** Suppose a newer LOCmetry drops `--tables-only`. Replaying the walkthrough with that release reveals the broken command. Replay with the original 0.12.0 can still pass, and the README still matches the recording.
+
+Once you fix and verify the recording, `mdrun sync README.md --check` shows where the README still has the old example. Review the diff, run `mdrun sync README.md` and check again. Neither sync command runs the examples.
+
+[Try it with a small page and see the generated Markdown](docs/guides/sync.md) or [see how this project checks its recordings](docs/guides/verification.md#how-this-project-checks-the-gallery).
 
 ## Record a walkthrough
 
@@ -336,6 +381,7 @@ The seven [document commands](docs/plans/compatibility.md) follow the Showboat 0
 | When you want to… | What mdrun adds |
 | --- | --- |
 | Review a folder of walkthroughs before executing them | [Searchable command inventory and full source previews](docs/guides/documents.md#find-inspect-and-recreate), including JSON inventory for agents |
+| Publish a reviewed example in a README | [Local inclusions and a read-only freshness check](docs/guides/sync.md) in the development build |
 | Find instructions without leaving the terminal | [Offline guides](docs/guides/README.md) and installed manuals |
 | Avoid paying for application startup on every call | [Managed sessions](docs/guides/sessions.md) with an adapter supplied by your application |
 | Check several independent guides together | [`verify-many`](docs/guides/sessions.md#independent-documents) runs documents in parallel with a shared binding, preserves result order and gives each warm document its own worker |
@@ -555,7 +601,7 @@ To build your own executable, run this from the unpacked project root with Rust 
 cargo build --release --locked
 ```
 
-The build produces `target/release/mdrun`. Put that executable on your `PATH` to use it from any directory.
+The build produces `target/release/mdrun`. To use it even with Homebrew’s version installed, run `./target/release/mdrun` from the project root or put the build directory first on your `PATH`.
 
 | Task | Command |
 | --- | --- |
@@ -570,6 +616,7 @@ The build produces `target/release/mdrun`. Put that executable on your `PATH` to
 | Task | Command or option |
 | --- | --- |
 | Browse guide sections | `mdrun guide sessions --sections` |
+| Check the excerpts on this page | `mdrun sync README.md --check` from the project root |
 | Read one section | `mdrun guide sessions --section cold-route-reasons` |
 | Show the matching line in a multiline command | `mdrun list docs/cli/compare.md --filter=--member --match-excerpt --json` in the LOCmetry checkout |
 | Diagnose a slow call | Add [`--trace calls.jsonl`](docs/guides/sessions.md#reading-an-invocation-trace) to a managed run with a new filename |
@@ -586,6 +633,7 @@ See the [document guide](docs/guides/documents.md) for examples and the [referen
 | Include an image | `image FILE [INPUT]` | Copy an image beside the document and append its reference |
 | Undo the last entry | `pop FILE` | Remove the final note or code/output pair |
 | Check the recording | `verify FILE` | Replay and compare recorded output |
+| [Maintain a page](docs/guides/sync.md) | `sync FILE... [--check]` | Refresh excerpts or check for differences without writing (development build) |
 | Recreate the authoring commands | `extract FILE` | Print a shell script to inspect before running |
 | Discover commands | `list FILE...` | Show an inventory, optionally filtered or JSON |
 | Inspect one command | `preview FILE BLOCK` | Print complete fenced source without execution |
@@ -597,7 +645,7 @@ Global `--workdir DIR` changes where code executes. Document, image and output p
 
 ## Contribute and follow progress
 
-The standard tests inspect the LOCmetry walkthrough and payment notebook offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`.
+The standard tests inspect the LOCmetry walkthrough and payment notebook offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`. [Source CI and weekly checks](docs/guides/verification.md#how-this-project-checks-the-gallery) also exercise the other recordings.
 
 ```sh
 cargo test --locked
