@@ -55,7 +55,7 @@ mdrun verify basename.md
 mdrun sync page.md --check
 ```
 
-The command still prints `sales`, so verification passes. The second command leaves the page alone and exits 1. Look for these lines in the diff.
+The command still prints `sales`, so verification passes. The second command leaves the page alone and exits 1. Each stale excerpt starts with the page and the opening comment’s line number. The `@@` lines give the old and new line ranges in the page. Look for the changed paragraph with up to three lines of context on each side.
 
 ```diff
 -Remove the directory and file extension.
@@ -127,12 +127,14 @@ Try deleting the entire generated block, including both comments. Ordinary `mdru
 
 - **Choose a range.** Use either `#section-id` or `region=NAME`. Give the selected region exactly one matching pair of unindented comments. Use case-sensitive ASCII letters, digits, dots, underscores or hyphens. Keep regions separate. Nested, mismatched and unclosed markers fail the selection. Markers in fenced examples are ignored.
 - **Match the directive.** Quote the entire payload without the checksum. Include the final word `source` if you want literal Markdown. Both paths resolve from the destination, so `./../guide.md` and `../guide.md` identify the same source here.
-- **Check every page.** Each `--require-include` needs exactly one active match on each named page. Repeat the flag for more requirements. All other includes must still be fresh. The check writes nothing.
+- **Check every page.** `--require-include` requires `--check` and exactly one active match on each named page. Repeat the flag for more requirements. All other includes on those pages must still be fresh. The check writes nothing.
+
+The source `guide.md` can include a walkthrough elsewhere on the page. Keep its include and the entire generated copy outside the `intro` region. A stale walkthrough fails `mdrun sync guide.md --check` but leaves the independent introduction current. Check the two pages in separate commands. mdrun never follows an include inside the introduction.
 
 ## Update safely
 
 - **Review paths first.** Even `--check` can display local file contents. A relative path can leave the project through `..` or a symlink. Use trusted pages and inspect the diff before sharing it.
-- **Keep inputs simple.** Use UTF-8 files, local paths without spaces and unindented comments on their own lines. Paths start at the page, regardless of `--workdir`. A source cannot itself contain active includes. There is no remote fetch, command execution or upload.
+- **Keep inputs simple.** Use UTF-8 files, local paths without spaces and unindented comments on their own lines. Paths start at the page, regardless of `--workdir`. Whole-file and heading selections require a source free of active includes. A named region may share a file with other includes, but it cannot contain an include or overlap a generated copy. There is no remote fetch, command execution or upload.
 - **Protect your writing.** Edit the source or write outside the comments. If a generated region was edited or a marker is missing, save any changes you want to keep. Restore the last intact region or replace the entire damaged region with one fresh opening comment. Run sync again. The checksum detects accidental edits only.
 - **Check several pages together.** For example, `mdrun sync page.md notes.md --check` checks two existing pages. Use distinct regular files without symlinks or hard links. All pages are validated before updates. Each file is replaced separately, so a write error can leave earlier pages updated.
 

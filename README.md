@@ -245,7 +245,7 @@ The result is the [walkthrough shown above](#demonstrate-a-cli-feature), includi
 
 **Two checks catch different mistakes.** If a new sqlite-utils release changes `--table` formatting, replay with that release flags the difference. The README can still match the old recording exactly.
 
-Once you fix and verify the recording, `mdrun sync README.md --check` shows where the README still has the old example. Review the diff, run `mdrun sync README.md` and check again. Neither sync command runs the examples.
+Once you fix and verify the recording, `mdrun sync README.md --check` shows the changed lines with up to three lines of context on each side. Review the diff, run `mdrun sync README.md` and check again. Neither sync command runs the examples.
 
 If someone removes the whole excerpt, the ordinary check has nothing to compare. Require the exact include in CI so a missing or duplicate copy also fails.
 

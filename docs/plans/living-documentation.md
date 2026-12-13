@@ -17,7 +17,9 @@ Write `<!-- mdrun:include path.md -->` on a line of its own. An optional `#secti
 
 On insertion add `checksum=…` inside the opening marker and finish with `<!-- /mdrun:include -->`. A generated opener must have a matching end and intact content. This distinguishes a lost end marker from a new request and catches local edits before replacement. Reject ambiguous sections, orphan markers and nested regions. Give the page and line in diagnostics.
 
-Resolve a local source relative to its page. Include ordinary Markdown or show it literally inside a safe fence. Allow a named section and omit generated recording metadata from published excerpts. Preserve surrounding bytes and avoid interpreting example comments inside fences. Validate all requested pages before writing. A check must show differences without changing files. Each `--require-include` must match one active directive on every page, even when other directives are current. No command execution, remote fetching, nested includes or templates.
+Resolve a local source relative to its page. Include ordinary Markdown or show it literally inside a safe fence. Allow a named section and omit generated recording metadata from published excerpts. Preserve surrounding bytes and avoid interpreting example comments inside fences. Only named regions may share a source with unrelated includes. Reject overlaps without expanding or checking those other excerpts.
+
+Validate all requested pages before writing. A check must show changed lines with context confined to each stale excerpt, without changing files. Each `--require-include` must match one active directive on every page, even when other directives are current. No command execution, remote fetching, nested includes or templates.
 
 ## Remaining qualification
 

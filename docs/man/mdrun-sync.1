@@ -16,7 +16,7 @@ Print differences and exit 1 if stale. Write nothing
 Run code in DIR. Document paths use the original cwd
 .TP
 \fB\-\-require\-include\fR \fI<SPEC>\fR
-Require exactly one matching include per page. Repeat for more
+Require exactly one matching include per page. Requires \-\-check. Repeat for more
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -89,7 +89,7 @@ See mdrun guide sync \-\-section require\-a\-named\-region.
 .IP \(bu 2
 \&Find copied images beside the document. Removing an image's Markdown entry leaves the copied file in place.
 .IP \(bu 2
-\&Resolve \fBsync\fR includes relative to each page. The command reads local Markdown without replay or remote delivery. Use \fB\-\-check\fR to print differences on stdout without writing. Add \fB\-\-require\-include SPEC\fR to require one matching directive per page. Run \fBmdrun guide sync\fR for named regions and recovery. Review included paths before sharing the result.
+\&Resolve \fBsync\fR includes relative to each page. The command reads local Markdown without replay or remote delivery. Use \fB\-\-check\fR to print changed lines with context on stdout without writing. The option \fB\-\-require\-include SPEC\fR requires \fB\-\-check\fR and one matching directive per page. Run \fBmdrun guide sync\fR for named regions and recovery. Review included paths before sharing the result.
 .IP \(bu 2
 \&Supply the binding path explicitly. mdrun does not search ancestor directories for a binding.
 .IP \(bu 2

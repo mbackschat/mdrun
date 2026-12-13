@@ -1,6 +1,7 @@
 mod excerpt;
 
 use crate::markdown;
+use similar::{Algorithm, capture_diff_slices, group_diff_ops};
 use std::collections::HashSet;
 use std::fs::{self, Metadata, OpenOptions};
 use std::io::{self, Write};
@@ -101,8 +102,7 @@ impl<'a> Request<'a> {
             ));
         }
         let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let content = excerpt::render(&raw, self.selection, self.literal)
-            .map_err(|e| format!("{}: {e}", self.spec))?;
+        let content = excerpt::render(&raw, self).map_err(|e| format!("{}: {e}", self.spec))?;
         let body = format!("\n{content}\n\n");
         Ok(format!(
             "{OPEN}{} checksum={} -->\n{body}{CLOSE}",
@@ -232,14 +232,33 @@ impl Change<'_> {
                 required.join(", ")
             )?;
         }
+        let (mut old_end, mut new_end) = (0, 0);
         for edit in &self.edits {
-            let before = &self.before[edit.span.clone()];
+            let before: Vec<_> = self.before[edit.span.clone()].split('\n').collect();
+            let after: Vec<_> = edit.replacement.split('\n').collect();
+            let new_line = new_end + (edit.line - old_end);
             writeln!(out, "{}:{}:", self.page.display(), edit.line)?;
-            for (prefix, body) in [('-', before), ('+', &edit.replacement)] {
-                for line in body.lines() {
-                    writeln!(out, "{prefix}{line}")?;
+            // Diff each excerpt separately so context cannot expose unrelated page text.
+            let ops = capture_diff_slices(Algorithm::Myers, &before, &after);
+            for hunk in group_diff_ops(ops, 3) {
+                let first = hunk[0];
+                let last = hunk[hunk.len() - 1];
+                let old = first.old_range().start..last.old_range().end;
+                let new = first.new_range().start..last.new_range().end;
+                writeln!(
+                    out,
+                    "@@ -{},{} +{},{} @@",
+                    edit.line + old.start,
+                    old.len(),
+                    new_line + new.start,
+                    new.len()
+                )?;
+                for change in hunk.iter().flat_map(|op| op.iter_changes(&before, &after)) {
+                    writeln!(out, "{}{}", change.tag(), change.value())?;
                 }
             }
+            old_end = edit.line + before.len();
+            new_end = new_line + after.len();
         }
         Ok(())
     }

@@ -13,6 +13,7 @@ Runtime SDK/application dependencies are qualified separately from the native ho
 | libc | 0.2.191, 2026-10-16 | POSIX descriptor transfer, signals, process custody and native group observation |
 | serde | 1.0.230, 2026-12-08 | Typed binding/protocol validation and lossless native context serialization |
 | serde_json | 1.0.157, 2026-12-07 | Correct JSON inventory encoding, including escaped text; avoids a custom JSON serializer |
+| similar | 3.2.1, 2026-10-24 | Myers line comparison and context grouping for `sync --check` without invoking an external diff tool. Default features are disabled and the crate adds no transitive dependencies |
 | time | 0.3.55, 2026-08-01 | UTC timestamp/date construction and RFC3339 output without an external date executable |
 | uuid | 1.29.0, 2026-10-23 | Random v4 document identities and copied-image names |
 | ureq | 3.5.0, 2026-10-21 | Native HTTP/TLS delivery; rustls enabled, unrelated compression/cookie/JSON features excluded |

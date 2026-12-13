@@ -31,7 +31,9 @@ The command `sync` recognizes standalone, unindented `<!-- mdrun:include path.md
 
 The first update adds a checksum to the opening comment and a closing `<!-- /mdrun:include -->`. Later updates check the enclosed text before replacing it. Detect accidental edits across LF and CRLF checkouts. Preserve surrounding text. Reject malformed or unmatched markers, ambiguous sections and pages used as sources. Validate all pages before publication. Replace each changed file independently. An I/O failure can leave earlier files updated.
 
-Success is silent. `--check` prints differences on stdout and exits 1 for stale content. Each optional `--require-include SPEC` requires exactly one active match per checked page by resolved path, selector and literal mode. Without requirements a page with no includes passes. Errors use stderr and status 1. Review include paths and content before publishing. Relative references retain their spelling and resolve from the published page.
+A named region may share a source with unrelated includes. Reject an active include inside the selected region or a region overlapping a generated block. Whole-file and heading selections reject active includes anywhere in the source.
+
+Success is silent. `--check` prints unified diff hunks on stdout and exits 1 for stale content. Context stays inside each stale excerpt. Each optional `--require-include SPEC` requires `--check` and exactly one active match per checked page by resolved path, selector and literal mode. Without requirements a page with no includes passes. Sync errors use stderr and status 1. Review include paths and content before publishing. Relative references retain their spelling and resolve from the published page.
 
 ## Required document behavior
 

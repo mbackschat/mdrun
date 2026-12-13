@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Share a named region](docs/guides/sync.md#require-a-named-region) from a page that includes other walkthroughs. The region must stay clear of their directives and generated copies.
+- Review compact diffs from `sync --check`. The help now states that `--require-include` requires `--check`.
+
 ## 0.3.0 — 2026-12-13
 
 - Identify session expiry as `session_deadline` in the existing report field and interrupted call trace. [Trace details](docs/guides/sessions.md#reading-an-invocation-trace) distinguish host and client observations.

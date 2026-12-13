@@ -1,7 +1,7 @@
-use super::Selection;
+use super::{CLOSE, Request, Selection, is_marker};
 use crate::markdown::{self, Fences};
 
-fn without_metadata(text: &str) -> String {
+fn without_metadata(text: String) -> String {
     let mut lines = text.splitn(5, '\n');
     if let (Some(title), Some(""), Some(date), Some(id), rest) = (
         lines.next(),
@@ -18,7 +18,7 @@ fn without_metadata(text: &str) -> String {
     {
         return format!("{title}\n{}", rest.unwrap_or_default());
     }
-    text.to_owned()
+    text
 }
 
 fn section<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
@@ -46,14 +46,33 @@ fn section<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
     Ok(&text[begin..end.unwrap_or(text.len())])
 }
 
-fn region<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
+fn region<'a>(text: &'a str, id: &str, path: &str) -> Result<&'a str, String> {
     let mut open = None;
     let mut selected = None;
-    for (offset, line, prose) in markdown::lines(text) {
+    let mut generated = None;
+    let conflict = |line| format!("{path}:{line}: include overlaps region {id}");
+    for (index, (offset, line, prose)) in markdown::lines(text).enumerate() {
         if !prose {
             continue;
         }
         let marker = line.trim_end();
+        if is_marker(marker) {
+            let number = index + 1;
+            if matches!(open, Some((_, name)) if name == id) {
+                return Err(conflict(number));
+            }
+            if generated.is_some() {
+                if marker != CLOSE {
+                    return Err(format!("{path}:{number}: expected closing include marker"));
+                }
+                generated = None;
+            } else {
+                let request =
+                    Request::parse(marker).map_err(|e| format!("{path}:{number}: {e}"))?;
+                generated = request.checksum.map(|_| number);
+            }
+            continue;
+        }
         let (closing, rest) = if let Some(rest) = marker.strip_prefix("<!-- mdrun:region") {
             (false, rest)
         } else if let Some(rest) = marker.strip_prefix("<!-- /mdrun:region") {
@@ -66,6 +85,11 @@ fn region<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
             .and_then(|s| s.strip_suffix(" -->"))
             .ok_or("malformed region marker")?;
         let name = super::region_name(name)?;
+        if name == id
+            && let Some(number) = generated
+        {
+            return Err(conflict(number));
+        }
         if closing {
             let Some((start, expected)) = open.take() else {
                 return Err(format!("unexpected closing region {name}"));
@@ -80,24 +104,33 @@ fn region<'a>(text: &'a str, id: &str) -> Result<&'a str, String> {
             return Err(format!("nested region {name}"));
         }
     }
+    if let Some(number) = generated {
+        return Err(format!("{path}:{number}: missing closing include marker"));
+    }
     if let Some((_, name)) = open {
         return Err(format!("missing closing region {name}"));
     }
     selected.ok_or_else(|| format!("unknown region {id}"))
 }
 
-pub(super) fn render(raw: &str, selection: Selection<'_>, literal: bool) -> Result<String, String> {
-    let text = without_metadata(&raw.replace("\r\n", "\n"));
-    if markdown::lines(&text).any(|(_, line, prose)| prose && super::is_marker(line)) {
-        return Err("nested includes are unsupported".into());
-    }
-    let selected = match selection {
+pub(super) fn render(raw: &str, request: &Request<'_>) -> Result<String, String> {
+    let text = raw.replace("\r\n", "\n");
+    // Keep original line numbers for region conflicts, including recording headers.
+    let text = if matches!(request.selection, Selection::Region(_)) {
+        text
+    } else {
+        if markdown::lines(&text).any(|(_, line, prose)| prose && is_marker(line)) {
+            return Err("nested includes are unsupported".into());
+        }
+        without_metadata(text)
+    };
+    let selected = match request.selection {
         Selection::Whole => &text,
         Selection::Section(id) => section(&text, id)?,
-        Selection::Region(id) => region(&text, id)?,
+        Selection::Region(id) => region(&text, id, request.path)?,
     }
     .trim_matches('\n');
-    if literal {
+    if request.literal {
         let longest = selected
             .split(|c| c != '`')
             .map(str::len)

@@ -180,6 +180,7 @@ fn checking_multiple_changes_shows_only_stale_regions() {
         diff.contains("+one") && diff.contains("+two") && !diff.contains("Unrelated text"),
         "{diff}"
     );
+    assert!(diff.contains("page.md:5:\n@@ -5,1 +9,5 @@"), "{diff}");
     sync(&f, false, 0);
     sync(&f, true, 0);
 }
@@ -480,4 +481,110 @@ fn sync_guide_region_example_publishes_the_displayed_bytes() {
         .status
         .success()
     );
+}
+
+#[test]
+fn named_region_is_independent_of_other_includes_in_its_source() {
+    let f = region_fixture();
+    let original = refresh(&f);
+    let include = "<!-- mdrun:include other.md -->\n";
+    for source in [format!("{include}{REGION}"), format!("{REGION}{include}")] {
+        fs::write(f.0.join("guide.md"), source).unwrap();
+        assert!(f.run(CHECK).status.success());
+        fs::write(f.0.join("other.md"), "First").unwrap();
+        assert!(f.run(&["sync", "guide.md"]).status.success());
+        fs::write(f.0.join("other.md"), "Changed").unwrap();
+        assert_eq!(
+            f.run(&["sync", "--check", "guide.md"]).status.code(),
+            Some(1)
+        );
+        assert!(f.run(CHECK).status.success());
+        assert_eq!(refresh(&f), original);
+    }
+    let source = fs::read_to_string(f.0.join("guide.md")).unwrap();
+    fs::write(f.0.join("guide.md"), source.replace("Overview", "Renamed")).unwrap();
+    assert!(required_failure(&f, CHECK, PAGE).contains("+## Renamed"));
+    assert!(refresh(&f).contains("## Renamed"));
+    assert!(f.run(CHECK).status.success());
+    for spec in ["../guide.md", "../guide.md#renamed"] {
+        fs::write(f.0.join(PAGE), REQUEST.replace(REQUIRED, spec)).unwrap();
+        assert_eq!(f.run(&["sync", PAGE]).status.code(), Some(1));
+    }
+}
+
+#[test]
+fn region_rejects_overlaps_at_the_source_line_and_ignores_fenced_includes() {
+    let f = region_fixture();
+    let directive = "<!-- mdrun:include other.md -->";
+    let generated = "<!-- mdrun:include other.md checksum=0123456789abcdef -->";
+    let end = "<!-- /mdrun:include -->";
+    let fenced = format!("~~~md\n{directive}\n~~~\n```\n{generated}\n{end}\n```");
+    fs::write(f.0.join("guide.md"), REGION.replace("## Overview", &fenced)).unwrap();
+    let good = refresh(&f);
+    assert!(good.contains(&fenced));
+    assert!(f.run(CHECK).status.success());
+    for (source, line) in [
+        (REGION.replace("## Overview", directive), 2),
+        (
+            REGION.replace("## Overview", &format!("{generated}\nText\n{end}")),
+            2,
+        ),
+        (format!("{generated}\n{REGION}{end}"), 1),
+        (format!("{generated}\n{REGION}"), 1),
+        (REGION.replace("## Overview", end), 2),
+        (
+            format!(
+                "# Title\n\n*date by mdrun 1*\n<!-- mdrun-id: 1 -->\n{generated}\n{REGION}{end}"
+            ),
+            5,
+        ),
+    ] {
+        fs::write(f.0.join("guide.md"), source).unwrap();
+        let error = required_failure(&f, CHECK, PAGE);
+        assert!(
+            error.contains(&format!("guide.md:{line}")) && error.contains("include"),
+            "{error}"
+        );
+        assert_eq!(f.run(&["sync", PAGE]).status.code(), Some(1));
+        assert_eq!(f.read(PAGE), good.as_bytes());
+    }
+}
+
+#[test]
+fn stale_diff_shows_adjacent_replacements_and_only_nearby_context() {
+    let f = region_fixture();
+    let body = (1..=70)
+        .map(|n| format!("Paragraph {n}\n"))
+        .collect::<String>();
+    let source = REGION.replace("```sh\ntouch danger\n```\n", &body);
+    fs::write(f.0.join("guide.md"), &source).unwrap();
+    refresh(&f);
+    fs::write(f.0.join("guide.md"), source.replace("Overview", "Renamed")).unwrap();
+    let diff = required_failure(&f, CHECK, PAGE);
+    assert!(
+        diff.contains("docs/page.md:3:") && diff.contains("@@ -3,6 +3,6 @@"),
+        "{diff}"
+    );
+    assert!(diff.contains("-## Overview\n+## Renamed\n"), "{diff}");
+    assert_eq!(diff.matches(" Paragraph 1\n").count(), 1);
+    assert!(!diff.contains("Paragraph 4"), "{diff}");
+    assert!(diff.lines().count() < 16);
+
+    let revised = source
+        .replace("Paragraph 35\n", "Extra\nParagraph 35\n")
+        .replace("Paragraph 59\n", "");
+    fs::write(f.0.join("guide.md"), revised).unwrap();
+    let diff = required_failure(&f, CHECK, PAGE);
+    assert_eq!(diff.matches("@@ -").count(), 3, "{diff}");
+    assert!(diff.contains(" Paragraph 34\n+Extra\n Paragraph 35\n"));
+    assert!(diff.contains(" Paragraph 58\n-Paragraph 59\n Paragraph 60\n"));
+    assert!(!diff.contains("Paragraph 45"));
+}
+
+#[test]
+fn sync_help_states_the_required_include_dependency() {
+    let f = Fixture::new();
+    let out = f.run(&["sync", "--help"]);
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("Requires --check."), "{help}");
 }
