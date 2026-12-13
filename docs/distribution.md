@@ -28,7 +28,9 @@ Each archive includes the license (1,073 bytes), crate notices (1,202,401 bytes)
 
 The [published Homebrew formula](https://github.com/mbackschat/homebrew-tap/commit/0501918886c379b9d567eff60a861ffb472e60b1) matches the release formula byte for byte. Both the candidate and the published archives passed strict audit, installation, `brew test`, checks for all three notices and 14 linked manuals, binary hash verification and removal in isolated macOS and Debian 13 arm64 installations. macOS fetched the final archive from its public URL. Debian used the independently verified public archive in Homebrew’s cache after a connection timeout. Linux x86_64 passed formula audit and native package checks. Homebrew installation on x86_64 was not tested.
 
-The published `prepare_sdk.py --download` verified all three SDK archives with Python 3.15. Each SDK and the downloaded Python wheel passed cold and required-warm checks through the published host. The 13,705-byte wheel has SHA-256 `4587d87dff1814796bef1ad005c7430ff9df6d45b3a5ab42cc09a15a97dd1a35`. Direct GitHub wheel installation with `uv` 0.13.6 and 0.13.12 timed out on the test host. The verified local wheel installed with `uv` 0.13.12.
+The published `prepare_sdk.py --download` verified all three SDK archives with Python 3.15. Each SDK and the downloaded Python wheel passed cold and required-warm checks through the published host. The 13,705-byte wheel has SHA-256 `4587d87dff1814796bef1ad005c7430ff9df6d45b3a5ab42cc09a15a97dd1a35`.
+
+After initial connection timeouts, direct GitHub wheel installation passed on retry on 2026-12-13 with both `uv` 0.13.6 and 0.13.12. The [wheel consumer check](../packaging/qualify_python_wheel.py) used `--release`, disabled caching and verified the pinned hash in separate Python 3.12 environments on macOS arm64. Each installation passed two cold calls with zero workers and two required-warm calls with one worker through the published host. Both sessions cleaned up successfully in each environment.
 
 ## Published 0.1.0 checkpoint
 
