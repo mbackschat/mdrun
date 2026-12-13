@@ -19,7 +19,7 @@ On insertion add `checksum=…` inside the opening marker and finish with `<!-- 
 
 Resolve a local source relative to its page. Include ordinary Markdown or show it literally inside a safe fence. Allow a named section and omit generated recording metadata from published excerpts. Preserve surrounding bytes and avoid interpreting example comments inside fences. Only named regions may share a source with unrelated includes. Reject overlaps without expanding or checking those other excerpts.
 
-Validate all requested pages before writing. A check must show changed lines with context confined to each stale excerpt, without changing files. Each `--require-include` must match one active directive on every page, even when other directives are current. No command execution, remote fetching, nested includes or templates.
+Validate all requested pages before writing. A check must show changed lines with context confined to each stale excerpt, without changing files. Each `--require-include` must match one active directive on every page, even when other directives are current. Report independent failures and show the selectors found. [Listing and checking related pages](../guides/sync.md#inspect-related-pages) permit independent named regions across pages in the same command. Writes still require separate inputs and destinations. No command execution, remote fetching, nested includes or templates.
 
 ## Remaining qualification
 

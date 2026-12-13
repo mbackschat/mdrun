@@ -255,6 +255,8 @@ mdrun sync README.md --check --require-include 'docs/examples/badges.md source'
 
 To share just part of a section, [mark a named region](docs/guides/sync.md#require-a-named-region) in the source. Run `mdrun guide sync --sections` to find the instructions offline.
 
+To see which excerpts a page uses, run `mdrun sync --list README.md`. Each row shows the page, line, freshness and include selector. Add `--check` to fail on stale or unpublished excerpts. When a required copy is missing or duplicated, mdrun shows the expected selector and the active ones it found.
+
 [Try it with a small page and see the generated Markdown](docs/guides/sync.md) or [see how this project checks its recordings](docs/guides/verification.md#how-this-project-checks-the-gallery).
 
 ## Record a walkthrough

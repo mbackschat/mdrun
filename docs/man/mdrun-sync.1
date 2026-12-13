@@ -4,16 +4,19 @@
 .SH NAME
 mdrun\-sync \- Refresh Markdown excerpts without running commands
 .SH SYNOPSIS
-\fBmdrun sync\fR [\fB\-\-check\fR] [\fB\-\-workdir\fR] [\fB\-\-require\-include\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
+\fBmdrun sync\fR [\fB\-\-check\fR] [\fB\-\-workdir\fR] [\fB\-\-list\fR] [\fB\-\-require\-include\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR>
 .SH DESCRIPTION
 Refresh Markdown excerpts without running commands
 .SH OPTIONS
 .TP
 \fB\-\-check\fR
-Print differences and exit 1 if stale. Write nothing
+Exit 1 if stale. Show differences unless listing. Write nothing
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
 Run code in DIR. Document paths use the original cwd
+.TP
+\fB\-\-list\fR
+List active includes and their freshness without writing
 .TP
 \fB\-\-require\-include\fR \fI<SPEC>\fR
 Require exactly one matching include per page. Requires \-\-check. Repeat for more
@@ -29,9 +32,12 @@ Put this line in README.md, then run the commands below:
   mdrun sync README.md
   mdrun sync README.md \-\-check
 
+Write only the opening line. The first sync automatically adds the
+closing marker <!\-\- /mdrun:include \-\-> and a checksum to detect local edits.
+
 Paths are relative to the page. Use docs/demo.md#results for one section.
 Add source before \-\-> to display literal Markdown. Edit the source file.
-sync adds a checksum and end marker, and refuses to replace local edits.
+List includes and freshness with mdrun sync \-\-list README.md.
 
 To require that example in CI, even if its comments are deleted:
   mdrun sync README.md \-\-check \-\-require\-include docs/demo.md
@@ -89,7 +95,7 @@ See mdrun guide sync \-\-section require\-a\-named\-region.
 .IP \(bu 2
 \&Find copied images beside the document. Removing an image's Markdown entry leaves the copied file in place.
 .IP \(bu 2
-\&Resolve \fBsync\fR includes relative to each page. The command reads local Markdown without replay or remote delivery. Use \fB\-\-check\fR to print changed lines with context on stdout without writing. The option \fB\-\-require\-include SPEC\fR requires \fB\-\-check\fR and one matching directive per page. Run \fBmdrun guide sync\fR for named regions and recovery. Review included paths before sharing the result.
+\&Resolve \fBsync\fR includes relative to each page. Use \fB\-\-check\fR for differences or \fB\-\-list\fR for locations, freshness and selectors. Both are read\-only. Together they list includes and fail on drift. The option \fB\-\-require\-include SPEC\fR requires \fB\-\-check\fR and exactly one matching directive per page. Run \fBmdrun guide sync\fR for related pages and recovery. Review included paths before sharing the result.
 .IP \(bu 2
 \&Supply the binding path explicitly. mdrun does not search ancestor directories for a binding.
 .IP \(bu 2

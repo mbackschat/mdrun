@@ -119,9 +119,12 @@ pub enum Command {
         /// Pages containing local include comments.
         #[arg(required = true, num_args = 1.., value_name = "FILE")]
         files: Vec<PathBuf>,
-        /// Print differences and exit 1 if stale. Write nothing.
+        /// Exit 1 if stale. Show differences unless listing. Write nothing.
         #[arg(long)]
         check: bool,
+        /// List active includes and their freshness without writing.
+        #[arg(long)]
+        list: bool,
         /// Require exactly one matching include per page. Requires --check. Repeat for more.
         #[arg(long, requires = "check", value_name = "SPEC")]
         require_include: Vec<String>,

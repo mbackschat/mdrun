@@ -470,6 +470,16 @@ fn sync_guide_region_example_publishes_the_displayed_bytes() {
         f.read("addon/README.md"),
         fragments.next().unwrap().as_bytes()
     );
+    let listing = f.run(&["sync", "--list", "guide.md", "addon/README.md"]);
+    assert!(listing.status.success());
+    assert_eq!(
+        listing.stdout,
+        b"addon/README.md:1: fresh ../guide.md region=intro\n"
+    );
+    assert!(example.contains(&format!(
+        "```output\n{}```",
+        String::from_utf8(listing.stdout).unwrap()
+    )));
     assert!(
         f.run(&[
             "sync",
@@ -587,4 +597,169 @@ fn sync_help_states_the_required_include_dependency() {
     let out = f.run(&["sync", "--help"]);
     let help = String::from_utf8(out.stdout).unwrap();
     assert!(help.contains("Requires --check."), "{help}");
+}
+
+#[test]
+fn list_shows_only_active_specs_and_keeps_stale_pages_read_only() {
+    let f = region_fixture();
+    let run = |extra: &[&str], code| {
+        let out = f.run(&[&["sync", "--list", PAGE][..], extra].concat());
+        assert_eq!(out.status.code(), Some(code), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert_eq!(run(&[], 0), format!("{PAGE}:3: pending {REQUIRED}\n"));
+    assert_eq!(f.read(PAGE), REQUEST.as_bytes());
+    let original = refresh(&f);
+    assert_eq!(
+        run(&["--check", "--require-include", REQUIRED], 0),
+        format!("{PAGE}:3: fresh {REQUIRED}\n")
+    );
+    fs::write(f.0.join("guide.md"), REGION.replace("Overview", "Changed")).unwrap();
+    let stale = format!("{PAGE}:3: stale {REQUIRED}\n");
+    assert_eq!(run(&[], 0), stale);
+    assert_eq!(run(&["--check"], 1), stale);
+    assert_eq!(f.read(PAGE), original.as_bytes());
+    let damaged = original.replace("Overview", "Edited");
+    fs::write(f.0.join(PAGE), &damaged).unwrap();
+    assert_eq!(run(&[], 1), format!("{PAGE}:3: error {REQUIRED}\n"));
+    assert_eq!(f.read(PAGE), damaged.as_bytes());
+    fs::write(f.0.join(PAGE), format!("~~~\n{REQUEST}~~~\n")).unwrap();
+    assert_eq!(run(&[], 0), "");
+    assert_eq!(run(&["--require-include", REQUIRED], 2), "");
+}
+
+#[test]
+fn related_pages_share_only_independent_regions_in_read_only_modes() {
+    let f = region_fixture();
+    fs::write(f.0.join("demo.md"), "## Title\nBody").unwrap();
+    fs::write(
+        f.0.join("guide.md"),
+        format!("{REGION}<!-- mdrun:include demo.md#title source -->\n"),
+    )
+    .unwrap();
+    let page = refresh(&f);
+    let list = f.run(&["sync", "--list", "guide.md", PAGE]);
+    assert!(list.status.success(), "{list:?}");
+    assert_eq!(
+        String::from_utf8(list.stdout).unwrap(),
+        format!("guide.md:8: pending demo.md#title source\n{PAGE}:3: fresh {REQUIRED}\n")
+    );
+    let guide = f.read("guide.md");
+    assert_eq!(f.run(&["sync", PAGE, "guide.md"]).status.code(), Some(1));
+    assert_eq!(f.read("guide.md"), guide);
+    let check = f.run(&["sync", "--check", PAGE, "guide.md"]);
+    assert_eq!(check.status.code(), Some(1));
+    assert!(
+        check.stderr.is_empty() && String::from_utf8_lossy(&check.stdout).contains("+Body"),
+        "{check:?}"
+    );
+    assert_eq!(f.read("guide.md"), guide);
+    assert!(f.run(&["sync", "guide.md"]).status.success());
+    assert!(
+        f.run(&["sync", "--check", "guide.md", PAGE])
+            .status
+            .success()
+    );
+    assert_eq!(f.read(PAGE), page.as_bytes());
+    fs::write(f.0.join("guide.md"), REGION).unwrap();
+    for spec in ["../guide.md", "../guide.md#overview"] {
+        fs::write(f.0.join(PAGE), REQUEST.replace(REQUIRED, spec)).unwrap();
+        assert_eq!(
+            f.run(&["sync", "--list", "guide.md", PAGE]).status.code(),
+            Some(1)
+        );
+    }
+    fs::write(
+        f.0.join("guide.md"),
+        format!("{REGION}<!-- mdrun:include guide.md region=intro -->"),
+    )
+    .unwrap();
+    assert_eq!(
+        f.run(&["sync", "--list", "guide.md"]).status.code(),
+        Some(1)
+    );
+}
+
+#[test]
+fn check_reports_every_independent_error_and_keeps_valid_diffs() {
+    let f = region_fixture();
+    let text = "<!-- mdrun:include ../guide.md#overview source -->\n<!-- mdrun:include missing.md -->\n<!-- mdrun:include absent.md -->\n";
+    fs::write(f.0.join(PAGE), text).unwrap();
+    fs::write(f.0.join("docs/second.md"), "No copy").unwrap();
+    let message = required_failure(
+        &f,
+        &[
+            CHECK,
+            &[
+                "--require-include",
+                "../guide.md source",
+                "docs/second.md",
+                "unknown.md",
+            ],
+        ]
+        .concat(),
+        PAGE,
+    );
+    for expected in [
+        "unknown.md",
+        "docs/page.md:2:",
+        "missing.md",
+        "docs/page.md:3:",
+        "absent.md",
+        "docs/second.md",
+        "found 0",
+        "../guide.md source",
+        "line 1",
+        "../guide.md#overview source",
+        "+## Overview",
+    ] {
+        assert!(message.contains(expected), "{expected}: {message}");
+    }
+    assert_eq!(
+        message.matches("expected exactly one include").count(),
+        4,
+        "{message}"
+    );
+    fs::write(f.0.join(PAGE), REQUEST.repeat(2)).unwrap();
+    let duplicate = required_failure(&f, CHECK, PAGE);
+    assert!(
+        duplicate.contains("found 2")
+            && duplicate.contains("line 3")
+            && duplicate.contains("line 8"),
+        "{duplicate}"
+    );
+    assert!(
+        !duplicate.contains("error: docs/page.md: required:"),
+        "{duplicate}"
+    );
+}
+
+#[test]
+fn damaged_excerpts_cannot_activate_embedded_sources_or_block_other_pages() {
+    let f = region_fixture();
+    let original = refresh(&f);
+    fs::write(f.0.join("docs/hidden.md"), "PRIVATE BODY").unwrap();
+    fs::write(f.0.join("docs/other.md"), REQUEST).unwrap();
+    let damaged = original.replace("## Overview", "<!-- mdrun:include hidden.md -->");
+    fs::write(f.0.join(PAGE), &damaged).unwrap();
+    let report = required_failure(&f, &[CHECK, &["docs/other.md"]].concat(), PAGE);
+    assert!(
+        report.contains("expected closing")
+            && report.contains("docs/other.md:3:")
+            && !report.contains("PRIVATE BODY"),
+        "{report}"
+    );
+    let write = f.run(&["sync", "docs/other.md", PAGE]);
+    assert_eq!(write.status.code(), Some(1));
+    assert_eq!(f.read("docs/other.md"), REQUEST.as_bytes());
+    assert_eq!(f.read(PAGE), damaged.as_bytes());
+}
+
+#[test]
+fn sync_help_explains_who_creates_the_closing_marker() {
+    let help = String::from_utf8(Fixture::new().run(&["sync", "--help"]).stdout).unwrap();
+    assert!(
+        help.contains("<!-- /mdrun:include -->") && help.contains("automatically"),
+        "{help}"
+    );
 }

@@ -90,12 +90,17 @@ impl<'a> Request<'a> {
     fn replacement(
         &self,
         parent: &Path,
-        targets: &Targets,
+        pages: &Pages,
+        owner: &Metadata,
         newline: &str,
     ) -> Result<String, String> {
         let path = parent.join(self.path);
         let info = fs::metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        if !info.is_file() || targets.contains(&(info.dev(), info.ino())) {
+        let identity = (info.dev(), info.ino());
+        let independent = pages.read_only
+            && matches!(self.selection, Selection::Region(_))
+            && identity != (owner.dev(), owner.ino());
+        if !info.is_file() || (pages.targets.contains(&identity) && !independent) {
             return Err(format!(
                 "{} must be a regular file separate from the pages",
                 path.display()
@@ -124,7 +129,10 @@ fn checksum(body: &str) -> String {
     format!("{hash:016x}")
 }
 
-type Targets = HashSet<(u64, u64)>;
+struct Pages {
+    targets: HashSet<(u64, u64)>,
+    read_only: bool,
+}
 
 struct Edit {
     line: usize,
@@ -132,87 +140,136 @@ struct Edit {
     replacement: String,
 }
 
-fn edits(
-    page: &Path,
-    text: &str,
-    targets: &Targets,
-    required: &[String],
-) -> Result<Vec<Edit>, String> {
-    let parent = page.parent().unwrap_or(Path::new(""));
-    let resolve = |request: &Request| fs::canonicalize(parent.join(request.path));
-    let mut requirements = Vec::new();
-    for spec in required {
-        let request = Request::from_spec(spec, None)
-            .map_err(|e| format!("{}: invalid required include {spec:?}: {e}", page.display()))?;
-        let path = resolve(&request)
-            .map_err(|e| format!("{}: required include {spec:?}: {e}", page.display()))?;
-        requirements.push((request, path, 0));
-    }
-    let mut edits = Vec::new();
+struct Include<'a> {
+    line: usize,
+    request: Request<'a>,
+    span: std::ops::Range<usize>,
+    intact: bool,
+    newline: &'static str,
+}
+
+fn includes<'a>(page: &Path, text: &'a str, errors: &mut Vec<String>) -> Vec<Include<'a>> {
+    let mut found = Vec::new();
     let mut lines = markdown::lines(text).enumerate();
-    while let Some((number, (start, line, prose))) = lines.next() {
+    while let Some((index, (start, line, prose))) = lines.next() {
         if !prose || !is_marker(line) {
             continue;
         }
-        let diagnostic = |msg: &str| {
-            let error = format!("{}:{}: {msg}", page.display(), number + 1);
-            if required.is_empty() {
-                error
-            } else {
-                format!("{error} (required: {})", required.join(", "))
+        let number = index + 1;
+        let diagnostic = |msg: &str| format!("{}:{number}: {msg}", page.display());
+        let request = match Request::parse(line.trim_end()) {
+            Ok(request) => request,
+            Err(error) => {
+                errors.push(diagnostic(&error));
+                continue;
             }
         };
-        let request = Request::parse(line.trim_end()).map_err(|e| diagnostic(&e))?;
-        if !requirements.is_empty() {
-            let path =
-                resolve(&request).map_err(|e| diagnostic(&format!("{}: {e}", request.spec)))?;
-            for (expected, source, count) in &mut requirements {
-                if path == *source
-                    && request.selection == expected.selection
-                    && request.literal == expected.literal
-                {
-                    *count += 1;
-                }
-            }
-        }
-        let newline = if line.ends_with("\r\n") { "\r\n" } else { "\n" };
         let mut last = (start, line);
+        let mut intact = true;
         if let Some(expected) = request.checksum {
-            let (_, (end, close, _)) = lines
-                .find(|(_, (_, s, prose))| *prose && is_marker(s))
-                .ok_or_else(|| diagnostic("missing closing include marker"))?;
-            if close.trim_end() != CLOSE {
-                return Err(diagnostic("expected closing include marker"));
+            // Never interpret another directive inside a damaged generated block as a source.
+            let mut closed = false;
+            for (_, (end, marker, active)) in lines.by_ref() {
+                if !active || !is_marker(marker) {
+                    continue;
+                }
+                if marker.trim_end() != CLOSE {
+                    errors.push(diagnostic("expected closing include marker"));
+                    intact = false;
+                    continue;
+                }
+                if intact && checksum(&text[start + line.len()..end]) != expected {
+                    errors.push(diagnostic(
+                        "generated excerpt was edited; review changes and edit the source",
+                    ));
+                    intact = false;
+                }
+                last = (end, marker);
+                closed = true;
+                break;
             }
-            if checksum(&text[start + line.len()..end]) != expected {
-                return Err(diagnostic(
-                    "generated excerpt was edited; review changes and edit the source",
+            if !closed {
+                errors.push(diagnostic("missing closing include marker"));
+                intact = false;
+            }
+        }
+        found.push(Include {
+            line: number,
+            request,
+            span: start..last.0 + last.1.trim_end_matches(['\r', '\n']).len(),
+            intact,
+            newline: if line.ends_with("\r\n") { "\r\n" } else { "\n" },
+        });
+    }
+    found
+}
+
+fn check_requirements(
+    page: &Path,
+    parent: &Path,
+    found: &[Include<'_>],
+    required: &[String],
+    errors: &mut Vec<String>,
+) {
+    if required.is_empty() {
+        return;
+    }
+    let sources: Vec<_> = found
+        .iter()
+        .map(|item| fs::canonicalize(parent.join(item.request.path)).ok())
+        .collect();
+    let mut missing = false;
+    for spec in required {
+        let expected = match Request::from_spec(spec, None) {
+            Ok(request) => request,
+            Err(e) => {
+                errors.push(format!(
+                    "{}: invalid required include {spec:?}: {e}",
+                    page.display()
                 ));
+                continue;
             }
-            last = (end, close);
-        }
-        let replacement = request
-            .replacement(parent, targets, newline)
-            .map_err(|e| diagnostic(&e))?;
-        let span = start..last.0 + last.1.trim_end_matches(['\r', '\n']).len();
-        if text[span.clone()] != replacement {
-            edits.push(Edit {
-                line: number + 1,
-                span,
-                replacement,
-            });
-        }
-    }
-    for (expected, _, count) in requirements {
+        };
+        let path = match fs::canonicalize(parent.join(expected.path)) {
+            Ok(path) => path,
+            Err(e) => {
+                errors.push(format!(
+                    "{}: required include {spec:?}: {e}",
+                    page.display()
+                ));
+                missing = true;
+                continue;
+            }
+        };
+        let count = found
+            .iter()
+            .zip(&sources)
+            .filter(|(item, source)| {
+                source.as_ref() == Some(&path)
+                    && item.request.selection == expected.selection
+                    && item.request.literal == expected.literal
+            })
+            .count();
         if count != 1 {
-            return Err(format!(
-                "{}: expected exactly one include {:?}, found {count}",
-                page.display(),
-                expected.spec
+            errors.push(format!(
+                "{}: expected exactly one include {spec:?}, found {count}",
+                page.display()
             ));
+            missing = true;
         }
     }
-    Ok(edits)
+    if missing {
+        let actual = found
+            .iter()
+            .map(|item| format!("line {}: {:?}", item.line, item.request.spec))
+            .collect::<Vec<_>>();
+        let summary = if actual.is_empty() {
+            "none".into()
+        } else {
+            format!("\n  {}", actual.join("\n  "))
+        };
+        errors.push(format!("{}: active includes: {summary}", page.display()));
+    }
 }
 
 struct Change<'a> {
@@ -223,6 +280,70 @@ struct Change<'a> {
 }
 
 impl Change<'_> {
+    fn inspect(
+        &mut self,
+        pages: &Pages,
+        required: &[String],
+        list: bool,
+        errors: &mut Vec<String>,
+    ) -> io::Result<()> {
+        let parent = self.page.parent().unwrap_or(Path::new(""));
+        let start = errors.len();
+        let found = includes(self.page, &self.before, errors);
+        let before_requirements = errors.len();
+        check_requirements(self.page, parent, &found, required, errors);
+        let requirements_met = errors.len() == before_requirements;
+        for Include {
+            line,
+            request,
+            span,
+            intact,
+            newline,
+        } in found
+        {
+            let current = &self.before[span.clone()];
+            let state = if !intact {
+                "error"
+            } else {
+                match request.replacement(parent, pages, &self.info, newline) {
+                    Err(e) => {
+                        errors.push(format!("{}:{line}: {e}", self.page.display()));
+                        "error"
+                    }
+                    Ok(replacement) if replacement == current => "fresh",
+                    Ok(replacement) => {
+                        self.edits.push(Edit {
+                            line,
+                            span,
+                            replacement,
+                        });
+                        if request.checksum.is_none() {
+                            "pending"
+                        } else {
+                            "stale"
+                        }
+                    }
+                }
+            };
+            if list {
+                writeln!(
+                    io::stdout().lock(),
+                    "{}:{line}: {state} {}",
+                    self.page.display(),
+                    request.spec
+                )?;
+            }
+        }
+        if errors.len() > start && requirements_met && !required.is_empty() {
+            errors.push(format!(
+                "{}: required: {}",
+                self.page.display(),
+                required.join(", ")
+            ));
+        }
+        Ok(())
+    }
+
     fn show(&self, out: &mut impl Write, required: &[String]) -> io::Result<()> {
         if !required.is_empty() {
             writeln!(
@@ -301,48 +422,73 @@ impl Change<'_> {
     }
 }
 
-pub fn run(files: &[PathBuf], check: bool, required: &[String]) -> Result<i32, String> {
-    let mut targets = Targets::new();
-    let mut pages = Vec::new();
+pub fn run(files: &[PathBuf], check: bool, list: bool, required: &[String]) -> Result<i32, String> {
+    let mut pages = Pages {
+        targets: HashSet::new(),
+        read_only: check || list,
+    };
+    let mut inputs = Vec::new();
+    let mut errors = Vec::new();
     for page in files {
-        let info = fs::symlink_metadata(page).map_err(|e| format!("{}: {e}", page.display()))?;
-        if !info.is_file() || info.nlink() != 1 || !targets.insert((info.dev(), info.ino())) {
-            return Err(format!(
+        match fs::symlink_metadata(page) {
+            Ok(info)
+                if info.is_file()
+                    && info.nlink() == 1
+                    && pages.targets.insert((info.dev(), info.ino())) =>
+            {
+                inputs.push((page, info))
+            }
+            Ok(_) => errors.push(format!(
                 "{}: expected a distinct regular page without hard or symbolic links",
                 page.display()
-            ));
+            )),
+            Err(e) => errors.push(format!("{}: {e}", page.display())),
         }
-        pages.push((page, info));
     }
     let mut changes = Vec::new();
-    for (page, info) in pages {
-        let before = fs::read_to_string(page).map_err(|e| format!("{}: {e}", page.display()))?;
-        let edits = edits(page, &before, &targets, required)?;
-        if !edits.is_empty() {
-            if !check {
-                if info.permissions().readonly() {
-                    return Err(format!("{}: read-only page", page.display()));
-                }
-                OpenOptions::new()
-                    .write(true)
-                    .open(page)
+    let mut stale = false;
+    for (page, info) in inputs {
+        let before = match fs::read_to_string(page) {
+            Ok(text) => text,
+            Err(e) => {
+                errors.push(format!("{}: {e}", page.display()));
+                continue;
+            }
+        };
+        let mut change = Change {
+            page,
+            info,
+            before,
+            edits: Vec::new(),
+        };
+        change
+            .inspect(&pages, required, list, &mut errors)
+            .map_err(|e| format!("{}: {e}", page.display()))?;
+        if change.edits.is_empty() {
+            continue;
+        }
+        stale = true;
+        if pages.read_only {
+            if !list {
+                change
+                    .show(&mut io::stdout().lock(), required)
                     .map_err(|e| format!("{}: {e}", page.display()))?;
             }
-            changes.push(Change {
-                page,
-                info,
-                before,
-                edits,
-            });
-        }
-    }
-    for change in &changes {
-        if check {
-            change.show(&mut io::stdout().lock(), required)
+        } else if change.info.permissions().readonly() {
+            errors.push(format!("{}: read-only page", page.display()));
+        } else if let Err(e) = OpenOptions::new().write(true).open(page) {
+            errors.push(format!("{}: {e}", page.display()));
         } else {
-            change.publish()
+            changes.push(change);
         }
-        .map_err(|e| format!("{}: {e}", change.page.display()))?;
     }
-    Ok(i32::from(check && !changes.is_empty()))
+    if !errors.is_empty() {
+        return Err(errors.join("\nerror: "));
+    }
+    for change in changes {
+        change
+            .publish()
+            .map_err(|e| format!("{}: {e}", change.page.display()))?;
+    }
+    Ok(i32::from(check && stale))
 }

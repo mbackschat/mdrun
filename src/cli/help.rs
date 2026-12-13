@@ -54,9 +54,12 @@ pub const SYNC: &str = "Put this line in README.md, then run the commands below:
   mdrun sync README.md
   mdrun sync README.md --check
 
+Write only the opening line. The first sync automatically adds the
+closing marker <!-- /mdrun:include --> and a checksum to detect local edits.
+
 Paths are relative to the page. Use docs/demo.md#results for one section.
 Add source before --> to display literal Markdown. Edit the source file.
-sync adds a checksum and end marker, and refuses to replace local edits.
+List includes and freshness with mdrun sync --list README.md.
 
 To require that example in CI, even if its comments are deleted:
   mdrun sync README.md --check --require-include docs/demo.md

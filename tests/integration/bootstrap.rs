@@ -272,6 +272,7 @@ fn guide_sections_list_maintained_headings_and_return_fenced_source() {
                 "Catch an outdated explanation",
                 "Choose what readers see",
                 "Require a named region",
+                "Inspect related pages",
                 "Update safely",
                 "Adopt this in CI",
             ]

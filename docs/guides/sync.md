@@ -10,7 +10,7 @@ Run `mdrun sync --help` to check your installation. If the command is missing, [
 
 In an empty directory, save the [filename recording](../examples/basename.md?raw=true) as `basename.md`. It uses the standard `basename` command to turn a path into a report label. No CSV file is needed. You can also [write or record the example yourself](documents.md#first-recording).
 
-Create `page.md` with this single line. Leave a blank line on either side if you add surrounding text.
+Create `page.md` with this single line. The first sync adds the closing marker `<!-- /mdrun:include -->` automatically. Leave a blank line on either side if you add surrounding text.
 
 ```markdown
 <!-- mdrun:include basename.md -->
@@ -129,7 +129,32 @@ Try deleting the entire generated block, including both comments. Ordinary `mdru
 - **Match the directive.** Quote the entire payload without the checksum. Include the final word `source` if you want literal Markdown. Both paths resolve from the destination, so `./../guide.md` and `../guide.md` identify the same source here.
 - **Check every page.** `--require-include` requires `--check` and exactly one active match on each named page. Repeat the flag for more requirements. All other includes on those pages must still be fresh. The check writes nothing.
 
-The source `guide.md` can include a walkthrough elsewhere on the page. Keep its include and the entire generated copy outside the `intro` region. A stale walkthrough fails `mdrun sync guide.md --check` but leaves the independent introduction current. Check the two pages in separate commands. mdrun never follows an include inside the introduction.
+## Inspect related pages
+
+After restoring the introduction, list both files from the same directory.
+
+```sh
+mdrun sync --list guide.md addon/README.md
+```
+
+```output
+addon/README.md:1: fresh ../guide.md region=intro
+```
+
+Only the add-on page contains an active include. The row gives its location, freshness and selector. The source path is relative to that page. Fenced examples and the source’s region markers produce no rows.
+
+| State | What to do |
+| --- | --- |
+| `fresh` | The generated copy matches its source. |
+| `pending` | Review the new directive and run sync to insert the copy. |
+| `stale` | Review the diff with `--check` and refresh the copy. |
+| `error` | Read the diagnostic and fix the source or damaged copy before refreshing. |
+
+`--list` writes nothing and succeeds for valid pages even with pending or stale copies. Use `--list --check` to show the same rows and fail on drift. Errors always fail. Without `--list`, checking reports independent failures together and still shows diffs for valid excerpts. If requirements fail, compare the expected selectors with the active selectors and their line numbers.
+
+The source `guide.md` can include a walkthrough outside the introduction. Check both pages with `mdrun sync --check guide.md addon/README.md`. A stale walkthrough fails the check for the guide while the introduction can stay fresh. Only an independent named region can come from another page in the same read-only command. A page cannot include itself. Refresh related pages separately.
+
+Requirements apply to **every** listed page. Keep the earlier required check scoped to `addon/README.md` when only that page should contain the introduction.
 
 ## Update safely
 

@@ -20,8 +20,9 @@ pub fn execute(action: &Action, workdir: Option<&Path>) -> Result<i32, String> {
         Action::Sync {
             files,
             check,
+            list,
             require_include,
-        } => return crate::sync::run(files, *check, require_include),
+        } => return crate::sync::run(files, *check, *list, require_include),
         Action::Guide {
             topic,
             sections,
