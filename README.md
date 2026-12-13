@@ -244,7 +244,7 @@ Want to ask a follow-up question? [Find customers who owe at least 50](docs/guid
 
 The [LOCmetry walkthrough](docs/examples/locmetry.md) belongs in a pull request and on this page. Copy it by hand and the next edit leaves two versions to maintain. Even if the walkthrough passes `mdrun verify`, the README could still show an obsolete option.
 
-**`sync` requires a [development build](#install-and-get-help).** The published 0.1.0 binary lacks this command. Put one line where the example belongs in your README. The path starts at the page’s directory.
+**`sync` requires a [development build](#install-and-get-help).** Put one line where the example belongs in your README. The path starts at the page’s directory.
 
 ```markdown
 <!-- mdrun:include docs/examples/locmetry.md source -->
@@ -568,7 +568,7 @@ Keep your ordinary command-line entry point. Use a worker SDK to call the same a
 
 | Runtime | What you integrate | Start here |
 | --- | --- | --- |
-| JVM | A Java 21 adapter around a callable command, with the SDK and Jackson jars | [JVM SDK](sdk/jvm/README.md) · [Gradle packaging](examples/gradle-jvm/README.md) · [Output and diagnostics](sdk/jvm/examples/README.md) |
+| JVM | An adapter for Java 21 or later that calls your command directly, with the SDK and Jackson jars | [JVM SDK](sdk/jvm/README.md) · [Gradle packaging](examples/gradle-jvm/README.md) · [Output and diagnostics](sdk/jvm/examples/README.md) |
 | Node | An adapter importing the dependency-free `index.mjs` worker module | [Node SDK](sdk/node/README.md) |
 | Python | An application factory and adapter using `mdrun_sdk` on Python 3.12+ | [Python SDK](sdk/python/README.md) · [Wheel installation with uv](docs/sdk-distribution.md#install-the-python-sdk-with-uv) |
 
@@ -589,7 +589,7 @@ On supported macOS and Linux systems, install with Homebrew.
 brew install mbackschat/tap/mdrun
 ```
 
-Or [download mdrun 0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) for macOS Apple Silicon or Linux x86_64/arm64. Check `SHA256SUMS`, then put the extracted `mdrun` binary on your `PATH` or install the Linux `.deb` or `.rpm` package. See [distribution](docs/distribution.md) for platform details.
+Or [download the latest release](https://github.com/mbackschat/mdrun/releases/latest) for macOS Apple Silicon or Linux x86_64/arm64. Check `SHA256SUMS`, then put the extracted `mdrun` binary on your `PATH` or install the Linux `.deb` or `.rpm` package. See [distribution](docs/distribution.md) for platform details.
 
 The standalone executable starts without Rust, Go, Java, Node, Python or Showboat. Your example commands still need their own tools and interpreters.
 

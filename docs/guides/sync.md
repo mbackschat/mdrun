@@ -4,7 +4,7 @@ You verified a walkthrough, corrected its explanation and sent it for review. A 
 
 Use `mdrun sync` to copy the reviewed Markdown into a local page and `mdrun sync --check` to find stale copies. Share the updated page as usual. Readers can see the example without installing mdrun.
 
-The published 0.1.0 binary lacks `sync`. Use a [development build](../../README.md#install-and-get-help) and put its `target/release` directory first on your `PATH`. Check with `mdrun sync --help` before starting.
+Use a [development build](../../README.md#install-and-get-help) and put its `target/release` directory first on your `PATH`. Check with `mdrun sync --help` before starting.
 
 ## Publish a first example
 

@@ -145,7 +145,7 @@ The first command searches filename, heading and full command text for the case-
 
 Human-readable inventory escapes control characters to keep each entry on one row. Inventory requires UTF-8 filenames, headings, interpreters and commands; invalid text fails without printing a partial inventory. `preview` preserves the selected source bytes and line endings, including bytes that inventory cannot represent, and rejects missing or non-executable blocks. It performs no shell evaluation, variable expansion or stdin consumption.
 
-In the multiline example above, a search for `second line` returns the command whose first line prints `first line`. In 0.1.0, use `preview` with the returned block number to see why it matched. The development build adds `--match-excerpt` to display the matching source line directly.
+In the multiline example above, a search for `second line` returns the command whose first line prints `first line`. Use `preview` with the returned block number to see why it matched. The development build adds `--match-excerpt` to display the matching source line directly.
 
 ```sh
 mdrun list demo.md --filter 'second line' --match-excerpt --json

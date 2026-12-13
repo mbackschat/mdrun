@@ -17,6 +17,32 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("prepare_jvm", ROOT / "scripts/prepare_jvm.py")
 preparation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preparation)
+fixture_spec = importlib.util.spec_from_file_location("jvm_fixture", ROOT / "tests/runtime/jvm/prepare.py")
+fixture = importlib.util.module_from_spec(fixture_spec)
+fixture_spec.loader.exec_module(fixture)
+
+
+class FixtureRuntimeTests(unittest.TestCase):
+    def test_java_25_reuses_the_same_jars_and_changes_both_launchers_and_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            artifacts = {"cold.jar": "a" * 64, "worker.jar": "b" * 64}
+            manifests = []
+            for major in (21, 25):
+                home = root / str(major)
+                (home / "bin").mkdir(parents=True)
+                (home / "bin/java").touch()
+                (home / "release").write_text(f'JAVA_VERSION="{major}.0.1"\n')
+                manifests.append(fixture.runtime_manifest(root, "sdk.jar", artifacts, home, major))
+                for key in ("worker_argv", "cold_argv"):
+                    self.assertEqual(manifests[-1]["binding"][key][0], str(home / "bin/java"))
+            first, second = manifests
+            self.assertEqual(first["artifacts"], second["artifacts"])
+            for key in ("worker_argv", "cold_argv"):
+                self.assertEqual(first["binding"][key][1:], second["binding"][key][1:])
+            self.assertNotEqual(first["binding"]["artifact_id"], second["binding"]["artifact_id"])
+            with self.assertRaisesRegex(ValueError, "Java 25"):
+                fixture.runtime_manifest(root, "sdk.jar", artifacts, root / "21", 25)
 
 
 class PrepareJvmTests(unittest.TestCase):

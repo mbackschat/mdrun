@@ -4,11 +4,13 @@ A command-line application normally starts a new process for every call. In a wa
 
 Reusing a process also reuses its state. The application developer must supply an adapter that selects safe calls and checks that the worker is ready for the next one. mdrun manages the session around that adapter; it cannot make an arbitrary script safe to reuse. The [runnable Python example](../examples/warm-python.md) includes the application, adapter and setup so you can try the complete workflow before preparing your own.
 
-Managed sessions follow the frozen version-1 contract for 0.1.0. Release qualification and publication gates are tracked in [PLAN](../PLAN.md).
+Managed sessions follow the frozen version-1 contract. Release qualification and publication gates are tracked in [PLAN](../PLAN.md).
 
 ## What you prepare
 
 Start with the application's ordinary command-line entry point. It remains the cold launcher: the way to run one call in a fresh process. Alongside it, the application developer writes an adapter using the [JVM](../../sdk/jvm/README.md), [Node](../../sdk/node/README.md) or [Python](../../sdk/python/README.md) SDK. The SDK carries requests and streams between mdrun and the worker; the adapter connects those requests to application code.
+
+The prepared JVM SDK runs on Java 21 or later. Use a runtime that also supports your application and adapter. The SDK source build uses JDK 21.
 
 The adapter has three responsibilities:
 
@@ -140,7 +142,7 @@ The aggregate `verify-many` report has its own `version: 1`, `tool`, `outcome`, 
 
 ## Reading an invocation trace
 
-In 0.1.0, use the session report for aggregate timing and route counts. The development build adds per-call tracing. When a walkthrough slows down, use `--trace` to separate worker startup from individual calls. Supply a new filename each time. The trace is an optional JSON Lines diagnostic. Keep using the versioned report and the command's exit status to decide whether verification passed.
+Use the session report for aggregate timing and route counts. The development build adds per-call tracing. When a walkthrough slows down, use `--trace` to separate worker startup from individual calls. Supply a new filename each time. The trace is an optional JSON Lines diagnostic. Keep using the versioned report and the command's exit status to decide whether verification passed.
 
 ```sh
 mdrun verify demo.md --binding binding.json --report run.json --trace calls.jsonl

@@ -2,7 +2,7 @@
 
 Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). The [example gallery](examples/README.md) lists the tools, inputs and replay commands for each recording. The [offline guide index](guides/README.md) lists the three topics built into mdrun.
 
-The gallery recordings work with [mdrun 0.1.0](../README.md#install-and-get-help). [Unreleased features](../CHANGELOG.md#unreleased) including `sync`, guide sections, match excerpts and tracing require a development build.
+Use the [released CLI](../README.md#install-and-get-help) to replay the gallery recordings. [Unreleased features](../CHANGELOG.md#unreleased) including `sync`, guide sections, match excerpts and tracing require a development build.
 
 ## Write and check demonstrations
 
@@ -31,7 +31,7 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 | Keep a Gradle worker out of a CLI distribution | [Gradle example](../examples/gradle-jvm/README.md) |
 | Write a Python worker adapter | [Python SDK](../sdk/python/README.md) |
 | Write a Node worker adapter | [Node SDK](../sdk/node/README.md) |
-| Write a Java 21 worker adapter | [JVM SDK](../sdk/jvm/README.md) |
+| Write a worker adapter for Java 21 or later | [JVM SDK](../sdk/jvm/README.md) |
 | Isolate JVM `Appendable` output and handle parser errors | [JVM adapter examples](../sdk/jvm/examples/README.md) |
 | Pin SDK artifacts for local development and CI | [SDK distribution](sdk-distribution.md) |
 | Understand where reuse saves time and reproduce the measurements | [Performance](performance.md) |
@@ -50,7 +50,7 @@ An ordinary CLI invocation starts a new process every time. A managed session ca
 
 ## Follow project status and evidence
 
-Version [0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) is published. Document commands, discovery, cooperative execution, native packages and SDK assets pass its exact-tag macOS/Linux workflow; public-download, Homebrew and SDK consumers also pass within the recorded platform limits. The public session and SDK version-1 contract is frozen; the plan identifies the release revision and evidence.
+The [latest release](https://github.com/mbackschat/mdrun/releases/latest) provides native packages and SDKs. See [distribution](distribution.md) for the releases and platforms covered by installation and consumer checks.
 
 | Question | Read |
 | --- | --- |

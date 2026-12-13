@@ -21,9 +21,17 @@ If the document already calls `mytool` through `PATH`, keep it unchanged. If it 
 
 ## Prepare the SDK
 
-For consumer builds, use the [versioned SDK download and preparation guide](../../docs/sdk-distribution.md). The JVM archive already contains the prepared SDK and locked Jackson jars, POM, dependency provenance, licenses and hashes; a source checkout, Maven and a compiler are unnecessary to prepare that archive. A Java 21 runtime remains necessary to run a worker, and compiling your own adapter requires a Java 21 JDK. Pin the exact host/SDK version and archive digest in both local and CI builds.
+Use the [versioned SDK download and preparation guide](../../docs/sdk-distribution.md). The JVM archive includes the SDK and Jackson jars, POM, dependency provenance, licenses and hashes. Pin the same host and SDK version and archive digest locally and in CI.
 
-The distribution guide covers available GitHub release downloads and preparation of verified local assets. The API follows the frozen [version-1 session contract](../../docs/plans/session-protocol.md) for 0.1.0.
+| Task | Java requirement |
+| --- | --- |
+| Run a worker | Java 21 or later. Your application and adapter may require a newer runtime. |
+| Compile your adapter | Use a JDK that supports your target. To keep Java 21 compatibility, compile with `javac --release 21` and use dependencies that also run on Java 21. |
+| Build the SDK itself from source | The [preparation helper](#build-the-sdk-from-source) requires JDK 21 exactly. Skip this step when using the prepared archive. |
+
+The project checks the same Java 21 SDK build on Java 21 and 25 in [source CI](../../docs/distribution.md#how-maintainers-qualify-these-artifacts). Compare fresh and warm calls on the runtime you deploy, especially when your application uses a different JDK or newer APIs.
+
+The distribution guide covers available GitHub release downloads and preparation of verified local assets. The API follows the frozen [version-1 session contract](../../docs/plans/session-protocol.md).
 
 ## Implement an adapter
 
@@ -136,7 +144,7 @@ Downloads make at most three attempts for HTTP 429, 502, 503 or 504, with 2-seco
 
 ## Qualification and evidence
 
-Each application still requires its own parity and resource qualification. The [execution checklist](../../docs/plans/execution.md) records runtime evidence and artifact checks for 0.1.0.
+Each application still requires its own parity and resource qualification. The [execution checklist](../../docs/plans/execution.md) records runtime evidence and artifact checks.
 
 The [independent wire-peer suite](../../tests/runtime/jvm/qualify.py) exercises lazy input, active input without credit, nonzero reuse, refusal with an independent no-effects marker, pending-interrupt factory readiness, classification outcomes, output/status parity and reuse, multi-frame binary streams, fresh EOF, callback/reset failures, caught late I/O after shutdown, control loss during blocked input/output and sticky explicit invalidation while active, through retained requests and after orderly return with stalled shutdown hooks. The [preparation guards](../../tests/tooling/test_prepare_jvm.py) cover dependency age/hash/POM failures before compilation and an optional real-JDK SDK-only reproducibility check. These controls do not establish arbitrary application cleanup, cold descriptor parity, sustained slow-reader memory bounds, consumer migration or hosted macOS/Linux product qualification; record actual results in the execution checklist.
 

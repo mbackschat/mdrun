@@ -88,7 +88,7 @@ The [owned-thread example](examples/owned_thread.py) shows this boundary for one
 
 ## Qualification and evidence
 
-The dependency-free package follows the frozen [version-1 session contract](../../docs/plans/session-protocol.md) for the 0.1.0 release candidate. The [execution checklist](../../docs/plans/execution.md) records runtime evidence and artifact checks. Registry publication remains deferred. Each application still requires its own parity and resource qualification; the SDK does not establish arbitrary Python state/resource cleanup.
+The dependency-free package follows the frozen [version-1 session contract](../../docs/plans/session-protocol.md). The [execution checklist](../../docs/plans/execution.md) records runtime evidence and artifact checks. Registry publication remains deferred. Each application still requires its own parity and resource qualification; the SDK does not establish arbitrary Python state/resource cleanup.
 
 The lifecycle controls require successful reset and reuse after joined work, and failure before completion for retained or expired work. Separate controls distinguish an application return status from `SystemExit(0)` and `os._exit(0)`: the former faults the callback; the latter loses the worker without a completion message. After either accepted invocation, the native host must fail the session without cold retry, even though the independently launched cold program exits successfully. One durable warm marker and no cold marker guard this distinction. All 20 local peer tests and seven native-host entries pass; macOS/Linux CI (historical run) also passes them at `6804d3d`.
 

@@ -12,7 +12,7 @@ mytool inspect data.json
 
 Here `mytool`, its `inspect` operation and `data.json` belong to the application and document author; mdrun does not generate them. Ordinary verification resolves `mytool` from the caller's PATH and launches it normally. Managed verification uses an explicit binding for the prepared application. The shell sees the same command, but its session-local PATH entry forwards the call to the host, which chooses the warm worker or the independent packaged-cold launcher before acceptance. The document need not embed SDK calls or worker startup logic.
 
-The [product contract](PRODUCT.md) owns supported behavior and goals; the [execution checklist](plans/execution.md) owns qualification. The published 0.1.0 release uses the frozen version-1 session, SDK and batch contracts. Native implementation protocols remain revision-local. Artifact qualification and publication are separate gates, and the mechanisms below do not establish general application cleanup. To prepare a binding and run this workflow, follow the [session guide](guides/sessions.md).
+The [product contract](PRODUCT.md) owns supported behavior and goals; the [execution checklist](plans/execution.md) owns qualification. The public version-1 session, SDK and batch contracts are frozen. Native implementation protocols remain revision-local. Artifact qualification and publication are separate gates, and the mechanisms below do not establish general application cleanup. To prepare a binding and run this workflow, follow the [session guide](guides/sessions.md).
 
 ## Host and document engine
 

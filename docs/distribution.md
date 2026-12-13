@@ -1,6 +1,6 @@
 # Distribution and releases
 
-Version [0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) is published with native packages and all three SDKs. Public-download, Homebrew and pinned SDK consumer checks pass within the platform limits below. This page describes the consumer packages and exact-tag qualification; earlier candidate evidence is retained separately.
+[Download the latest release](https://github.com/mbackschat/mdrun/releases/latest) for native packages and all three SDKs. The release records below identify the exact versions and platforms covered by installation and consumer checks.
 
 The owner selected public GitHub hosting, MIT licensing, Homebrew and Linux packages, and authorized publication on 2026-11-16 after the earlier pre-release hold. Each version tag must pass its complete release workflow before GitHub assets are published; Homebrew publication and installation retain the checks below.
 
@@ -55,6 +55,8 @@ The earlier successful runtime jobs at [`f643259`](https://github.com/mbackschat
 ### How maintainers qualify these artifacts
 
 [CI](../.github/workflows/ci.yml) invokes the reusable [source qualification workflow](../.github/workflows/qualification.yml) on all three native runners. It covers formatting, Clippy, Rust tests, native broker/batch and Node/JVM/Python session controls, bounded streaming, controlling terminals and the pinned Showboat differential. Every checkout uses the triggering `github.sha`.
+
+Source CI builds the JVM SDK and the cold and warm application jars once per platform with JDK 21. It is configured to run those jars on Temurin 21 and 25, checking the worker protocol, character output, native sessions and bounded streaming. The output checks also compile example adapters with each JDK using `--release 21`. The two [fixture manifests](../tests/runtime/jvm/prepare.py) record distinct runtime identities. Release packaging continues to use JDK 21.
 
 The [release workflow](../.github/workflows/release.yml) calls the same source qualification workflow. Publication depends on its success in that same run; a historical green branch check cannot qualify a new tag. Version tags, relevant pull requests and manual dispatch trigger release builds, but pull requests and manual dispatch only build/test artifacts. Native builds run on each target architecture. Linux packages are installed, smoke-tested and removed inside Debian and Fedora containers.
 

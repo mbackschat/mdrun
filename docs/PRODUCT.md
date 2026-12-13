@@ -2,11 +2,11 @@
 
 mdrun turns Markdown examples into repeatable checks and lets cooperative applications reuse startup across calls. This document defines the behavior users and integrations can rely on. For a working first example, use the [README](../README.md); for component design, use the [architecture guide](architecture.md).
 
-Version [0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) is published with document CLI, discovery, managed execution, native packages and SDK artifacts qualified by its exact-tag macOS/Linux workflow. The public version-1 session and SDK contract is frozen. The [implementation plan](PLAN.md) owns exact-revision evidence, completed public-download/installation checks and their platform limits. Qualification of mdrun does not establish safe reuse or cold/warm parity for an arbitrary application.
+The public version-1 session and SDK contract is frozen. The [implementation plan](PLAN.md) identifies qualified revisions, and [distribution](distribution.md) records installation checks and platform limits. Qualification of mdrun does not establish safe reuse or cold/warm parity for an arbitrary application.
 
 ## Implemented behavior
 
-This page describes the source tree. [Changes since 0.1.0](../CHANGELOG.md#unreleased) include guide section selection, versioned links in terminal output, inventory match excerpts and invocation tracing. Use a current source build for those options.
+This page describes the source tree. Use a current source build for [unreleased features](../CHANGELOG.md#unreleased).
 
 Ordinary execution starts a process for each command. A managed session can instead forward eligible calls to an application worker that remains alive. The host is a standalone Rust executable; invoked commands and workers still need their own interpreters and runtimes.
 

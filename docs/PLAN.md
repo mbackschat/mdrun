@@ -6,6 +6,8 @@ Publication, 2026-11-16: the owner's instruction to release superseded the earli
 
 ## Unreleased changes
 
+- [JVM runtime checks](distribution.md#how-maintainers-qualify-these-artifacts) are configured for Java 21 and 25 with one JDK 21 build per platform. Hosted qualification on Java 25 remains pending.
+- General documentation points to the [latest release](https://github.com/mbackschat/mdrun/releases/latest). SDK archive, wheel and document-header tests use the package version. [Pinned consumer examples](sdk-distribution.md) and original recording metadata retain their versions.
 - [Reviewed dependency fixes](dependencies.md#adoption-evidence) replace four yanked versions and update serde_json for two advisories. The [14-day quarantine](security.md#dependency-quarantine) applies to feature releases. Verified fixes can be adopted immediately.
 - [Living documentation](plans/living-documentation.md) adds [local Markdown inclusion](guides/sync.md) to the README and separate [checks for recorded results and stale copies](guides/verification.md#how-this-project-checks-the-gallery). Local implementation and review are complete. Hosted checks remain pending.
 - [CLI help](plans/usability.md) uses a [filename example](examples/basename.md) to show a matching replay and a mismatch, points to individual guide sections and groups the verification options that require a binding.

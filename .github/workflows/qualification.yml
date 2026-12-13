@@ -86,7 +86,14 @@ jobs:
         timeout-minutes: 1
         run: |
           MDRUN_NODE="$(command -v node)" cargo test --locked --test integration warm_owner_loss:: -- --ignored --test-threads=1
-      - uses: actions/setup-java@v6
+      - name: Install Java 25 for runtime checks
+        id: java25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Select JDK 21 for SDK and fixture builds
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -97,7 +104,11 @@ jobs:
           key: jvm-dependency-${{ runner.os }}-${{ hashFiles('sdk/jvm/dependencies.lock.json') }}
       - name: Prepare hash-locked JVM SDK and independent cold fixture
         timeout-minutes: 4
-        run: python3 tests/runtime/jvm/prepare.py --java-home "$JAVA_HOME" --download --cache-dir "$HOME/.cache/mdrun/jvm" --output "$RUNNER_TEMP/jvm-fixture"
+        env:
+          JAVA25_HOME: ${{ steps.java25.outputs.path }}
+        run: |
+          python3 tests/runtime/jvm/prepare.py --java-home "$JAVA_HOME" --java25-home "$JAVA25_HOME" \
+            --download --cache-dir "$HOME/.cache/mdrun/jvm" --output "$RUNNER_TEMP/jvm-fixture"
       - name: Qualify the cooperative JVM SDK
         timeout-minutes: 1
         env:
@@ -113,6 +124,14 @@ jobs:
         env:
           MDRUN_JVM_FIXTURE: ${{ runner.temp }}/jvm-fixture/fixture-manifest.json
         run: cargo test --locked --test integration session::jvm_ -- --ignored
+      - name: Check the same SDK, application output and native sessions on Java 25
+        timeout-minutes: 3
+        env:
+          MDRUN_JVM_FIXTURE: ${{ runner.temp }}/jvm-fixture/fixture-manifest-java25.json
+        run: |
+          python3 tests/runtime/jvm/qualify.py
+          python3 tests/runtime/jvm/output_bridge.py
+          cargo test --locked --test integration session::jvm_ -- --ignored
       - run: cargo build --release --locked
       - name: Run the README warm and batch demos
         timeout-minutes: 1
@@ -125,6 +144,10 @@ jobs:
         timeout-minutes: 1
         run: |
           python3 tests/runtime/session/streaming.py --mdrun "$PWD/target/release/mdrun" --jvm-fixture "$RUNNER_TEMP/jvm-fixture/fixture-manifest.json" --output "$RUNNER_TEMP/jvm-streaming.json"
+      - name: Qualify bounded Java 25 streaming with stalled readers
+        timeout-minutes: 1
+        run: |
+          python3 tests/runtime/session/streaming.py --mdrun "$PWD/target/release/mdrun" --jvm-fixture "$RUNNER_TEMP/jvm-fixture/fixture-manifest-java25.json" --output "$RUNNER_TEMP/jvm25-streaming.json"
       - name: Qualify bounded Python streaming with stalled readers
         timeout-minutes: 1
         run: |
@@ -136,6 +159,7 @@ jobs:
           path: |
             ${{ runner.temp }}/node-streaming.json
             ${{ runner.temp }}/jvm-streaming.json
+            ${{ runner.temp }}/jvm25-streaming.json
             ${{ runner.temp }}/python-streaming.json
           retention-days: 7
       - uses: actions/upload-artifact@v7

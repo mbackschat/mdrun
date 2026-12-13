@@ -2,7 +2,7 @@
 
 The [greetings document](greetings.md) runs `greet Ada` and `greet Lin`. Ordinary verification starts the packaged Java CLI twice. For an application with expensive startup, you can reuse one initialized JVM during development without shipping a worker to users. This small example checks reuse through worker counts and verifies the same recorded greetings both ways.
 
-Run the commands from this directory on macOS or Linux. Supply Gradle 9, a JDK 21 with `JAVA_HOME` set to its root, Python 3.9 or newer and [mdrun 0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) on `PATH`. Only the optional worker check needs Python.
+Run the commands from this directory on macOS or Linux. Supply Gradle 9, a JDK 21 with `JAVA_HOME` set to its root, Python 3.9 or newer and [mdrun 0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.0) on `PATH`. This example pins its host and SDK together and selects a JDK 21 toolchain. The [prepared JVM SDK](../../sdk/jvm/README.md#prepare-the-sdk) also runs on newer Java runtimes. Only the optional worker check needs Python.
 
 ## Try the packaged CLI first
 
