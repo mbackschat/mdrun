@@ -6,156 +6,186 @@
 [![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)](Cargo.toml)
 [![GitHub release](https://img.shields.io/github/v/release/mbackschat/mdrun)](https://github.com/mbackschat/mdrun/releases)
 
-**Show what your CLI does. Keep the examples working.**
+**Demonstrate a CLI feature. Keep a living notebook.**
 
-Your coding agent just added a command-line option. The tests pass. Before you merge, you want to see what users will type, what changes with the option enabled and what happens if they get it wrong.
+Your coding agent has added a command-line option. The tests pass. Before you merge, you want to see the same input with and without the option. Ask for a walkthrough you can read in the pull request and run again after the next release.
 
-Ask for a Markdown walkthrough in the pull request. **mdrun captures commands and their actual output together.** Read the result on GitHub, commit it alongside the code and run `mdrun verify` after the next change to see where the documentation has fallen behind.
+Or you’ve answered a question with a few shell commands. Next month the data will change. Keep the question, the commands, the answers and your interpretation together in a Markdown notebook. Rerun it to see which conclusions need another look.
 
-Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on that format. It can [inspect existing Showboat documents without running them](#two-cli-case-studies), check independent walkthroughs in parallel and [reuse application startup in warm sessions](#why-i-built-mdrun) with optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk).
+**mdrun records real command output in ordinary Markdown.** You can also write the Markdown by hand. `mdrun verify` runs the commands again and shows where the results changed.
 
-[Install mdrun](#install-and-get-help) · [Try the Git walkthrough](#what-would-git-remove) · [Copy an agent prompt](#ask-a-coding-agent) · [Try warm execution](#try-it-with-python) · [Browse commands](#command-reference)
+| Start here | What you’ll see | Tools for this example |
+| --- | --- | --- |
+| [Demonstrate a CLI feature](#demonstrate-a-cli-feature) | Does the production filter exclude a test beside the code it tests? | mdrun and LOCmetry |
+| [Keep a living notebook](#keep-a-living-notebook) | A customer pays. How much is still due, and who needs a reminder? | mdrun, SQLite and jq |
+| [Inspect a notebook](#inspect-a-notebook-with-mdrun) | Find and read a command without executing it | mdrun alone |
 
-## What would Git remove?
+Simon Willison [created Showboat to help coding agents demonstrate their work](https://simonwillison.net/2026/feb/10/showboat-and-rodney/). mdrun builds on its document format and [adds searchable commands, previews and parallel verification](#what-mdrun-adds-to-showboat). Optional [JVM, Node and Python SDKs](#connect-your-cli-with-an-sdk) let a CLI [reuse its startup work](#why-i-built-mdrun) across a walkthrough.
 
-You want to clear a build directory without losing your notes or local configuration. Git ignores `build/` and `.env`. Your `notes.txt` is untracked. Which files would `git clean` remove?
+[Install mdrun](#install-and-get-help) · [Copy an agent prompt](#ask-a-coding-agent) · [Try warm execution](#try-it-with-python) · [Browse commands](#command-reference)
 
-Read the [rendered walkthrough](docs/examples/cleanup.md) or copy the Markdown below. Every command uses `-C sample` to work in the example repository and `-n` for a dry run. The `-d` option includes untracked directories.
+## Demonstrate a CLI feature
+
+[LOCmetry](https://github.com/mbackschat/locmetry) counts source lines by language and purpose. Imagine reviewing its `--table-purpose` option. A test file sits right beside the application code in `src/`. Does selecting `production` still leave the test out?
+
+The [recorded walkthrough](docs/examples/locmetry.md) uses a tiny shop with one line of production code and two lines of tests. Both files are JavaScript. Here is the Markdown you could put in the pull request.
 
 ````markdown
-# What would Git remove?
+# How much code ships?
 
-Preview a cleanup, including untracked directories.
+Count all JavaScript in the shop, including tests.
 
 ```sh
-git -C sample clean -n -d
+locmetry shop --no-user-config --tables-only
 ```
 
 ```output
-Would remove notes.txt
+ ──────────────────────────────────────────────────────────────────────────────────
+ Language    Files  Lines  Code │ Comments  Blanks │ Prod.  Test  Other │ Test/prod
+ ───────────────────────────────┼──────────────────┼────────────────────┼──────────
+ JavaScript      2      3     3 │        0       0 │     1     2      0 │      2.00
+ ───────────────────────────────┼──────────────────┼────────────────────┼──────────
+ Total           2      3     3 │        0       0 │     1     2      0 │      2.00
 ```
 
-Only ignored files this time. Watch out for the local configuration.
+Now show only production code. The test lives in the same folder.
 
 ```sh
-git -C sample clean -n -d -X
+locmetry shop --no-user-config --tables-only --table-purpose production
 ```
 
 ```output
-Would remove .env
-Would remove build/
-```
-
-Limit the preview to the build directory.
-
-```sh
-git -C sample clean -n -d -X -- build/
-```
-
-```output
-Would remove build/
+ ─────────────────────────────────────────────────────────────
+ Language    Files  Lines  Code │ Comments  Blanks │ Comment %
+ ───────────────────────────────┼──────────────────┼──────────
+ JavaScript      1      1     1 │        0       0 │      0.0%
+ ───────────────────────────────┼──────────────────┼──────────
+ Total           1      1     1 │        0       0 │      0.0%
 ```
 ````
 
-The first command would remove your notes and leave the build untouched. Uppercase `-X` selects only ignored files, including your local configuration. Only the last command limits the preview to `build/`.
+Read the **Code** column. The first table counts all three lines and splits them into one production line and two test lines. The second table contains just one line in one file. That’s the distinction the reviewer needed to see.
 
-### Try it in an empty directory
+### Try the CLI walkthrough
 
-With Git and [mdrun](#install-and-get-help) installed, run these commands in a new, empty directory. They create the `sample` repository and three empty files. Staging `.gitignore` keeps it out of the cleanup preview. The locale makes Git print the English messages shown above.
+With [mdrun](#install-and-get-help) and [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your path, create the sample project in an empty directory. `package.json` identifies a JavaScript project. LOCmetry reads the files, so there’s no need to install JavaScript packages or run the test.
 
 ```sh
-export LC_ALL=C
-git init -q sample
-printf 'build/\n.env\n' > sample/.gitignore
-git -C sample add .gitignore
-mkdir sample/build
-touch sample/build/report.txt sample/notes.txt sample/.env
+mkdir -p shop/src
+printf '{}\n' > shop/package.json
+printf 'export const total = (price, qty) => price * qty;\n' > shop/src/cart.js
+printf 'import { total } from "./cart.js";\ntest("total", () => expect(total(4, 3)).toBe(12));\n' > shop/src/cart.test.js
 ```
+
+`--no-user-config` ignores personal LOCmetry settings. `--tables-only` keeps dates and local paths out of the recording.
 
 ### Verify the walkthrough
 
-Save the Markdown above as **`cleanup.md`** beside `sample/`. From that same directory, run the walkthrough.
+Save the Markdown above as **`tour.md`** alongside `shop/`. From the same directory, run the walkthrough.
 
 ```sh
-mdrun verify cleanup.md
+mdrun verify tour.md
 ```
 
-**A match is quiet.** mdrun runs each `sh` block in a shell, compares its combined standard output and error with the following `output` block and exits with status `0` when all three match.
+**A match is quiet.** mdrun runs each `sh` block in a shell, compares its combined standard output and error with the following `output` block and exits with status `0` when both match.
 
-### Change one letter
+Try changing `--table-purpose production` to `--table-purpose test` in `tour.md`. Verify again. The table still has one file, but the code count changes from one to two. mdrun exits with status `1` and leaves your Markdown untouched.
 
-In the second command only, change `-X` to `-x`. Keep `-n` and the recorded output in place. Run `mdrun verify cleanup.md` again.
+## Keep a living notebook
 
-```text
-block 5:
-  expected: Would remove .env
-Would remove build/
-  actual:   Would remove .env
-Would remove build/
-Would remove notes.txt
-```
+Ari has two unpaid invoices. Bea has paid. Cam has one invoice outstanding. You need to know **how much is due** and **who needs a reminder**. The answers belong together, and tomorrow they might change.
 
-Lowercase `-x` includes both ignored and ordinary untracked files. Your notes are back on the list. The command still succeeds, but the walkthrough now gives the wrong advice. mdrun identifies the changed command as `block 5`, exits with status `1` and leaves the document untouched.
-
-<details>
-<summary>What if the change was intentional?</summary>
-
-While the second command still uses `-x`, write a candidate with fresh output.
-
-```sh
-mdrun verify cleanup.md --output candidate.md
-```
-
-The verification still reports the difference and exits with status `1`. The second result in `candidate.md` now reads like this.
+The [payment notebook](docs/examples/reminders.md) reads [four example invoices and a query](docs/examples/invoices.sql) from `invoices.sql`. SQLite groups unpaid invoices by customer and sends the balances to jq as JSON. The first calculation adds them up to **85**. The next command takes one address per customer and uses `-r` to print plain text.
 
 ````markdown
+```sh
+sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
+  jq -r '.[].email'
+```
+
 ```output
-Would remove .env
-Would remove build/
-Would remove notes.txt
+ari@example.org
+cam@example.org
 ```
 ````
 
-Review the prose too. “Only ignored files” no longer describes this command. See the [update workflow](docs/guides/documents.md#check-changes-without-overwriting-evidence) before replacing the original.
+Ari appears only once. The notebook prints addresses without sending messages. Each shell block starts fresh and reads the same input file, so you can reproduce the analysis without a running database or a persistent interpreter.
 
-</details>
+### Run the notebook
 
-Restore uppercase `-X` in `cleanup.md` for the rest of the tour.
+Save [reminders.md](docs/examples/reminders.md) and [invoices.sql](docs/examples/invoices.sql) together in an empty directory. Use the raw files. With [mdrun](#install-and-get-help), the SQLite shell (`sqlite3` with JSON support) and `jq` on your path, run this from that directory. This example is independent of LOCmetry.
+
+```sh
+mdrun verify reminders.md
+```
+
+### Record a payment
+
+Cam pays the outstanding 30. In your copy of `invoices.sql`, change `('cam@example.org', 30, 0)` to `('cam@example.org', 30, 1)`. The last field marks the invoice as paid. Leave the notebook alone and run `mdrun verify reminders.md` again.
+
+```text
+block 2:
+  expected: 85
+  actual:   55
+block 5:
+  expected: ari@example.org
+cam@example.org
+  actual:   ari@example.org
+```
+
+The total fell to **55** and Cam disappeared from the list. Both changes are correct. To review the updated results alongside the original, ask mdrun to write a separate copy.
+
+```sh
+mdrun verify reminders.md --output candidate.md
+```
+
+This still reports the differences and exits with status `1`. The last result in `candidate.md` now contains only Ari.
+
+````markdown
+```output
+ari@example.org
+```
+````
+
+**Read the explanation again.** The notebook still says Cam owes 30. mdrun refreshes captured output and preserves your prose. Check that Ari’s 40 and 15 account for the new total, revise the explanation and verify the candidate before adopting it. See the [update workflow](docs/guides/documents.md#check-changes-without-overwriting-evidence).
 
 ## Record a walkthrough
 
-You can write the Markdown directly, as above. To avoid copying terminal output by hand, have mdrun [record the same walkthrough](docs/examples/cleanup.md). Run this beside `sample/` with a new filename.
+You can write either document by hand. To capture the commands and results automatically, run this beside the `shop/` directory from the [CLI example](#try-the-cli-walkthrough). Start with a new filename.
 
 ```sh
-mdrun init recorded.md 'What would Git remove?'
-mdrun note recorded.md 'Preview a cleanup, including untracked directories.'
-mdrun exec recorded.md sh 'git -C sample clean -n -d'
-mdrun note recorded.md 'Only ignored files this time. Watch out for the local configuration.'
-mdrun exec recorded.md sh 'git -C sample clean -n -d -X'
-mdrun note recorded.md 'Limit the preview to the build directory.'
-mdrun exec recorded.md sh 'git -C sample clean -n -d -X -- build/'
+mdrun init recorded.md 'How much code ships?'
+mdrun note recorded.md 'Count all JavaScript in the shop, including tests.'
+mdrun exec recorded.md sh 'locmetry shop --no-user-config --tables-only'
+mdrun note recorded.md 'Now show only production code. The test lives in the same folder.'
+mdrun exec recorded.md sh 'locmetry shop --no-user-config --tables-only --table-purpose production'
 mdrun verify recorded.md
 ```
 
-`init` creates the document. `note` writes the explanation. `exec` runs the command, prints what it captured and appends the command and result as a pair. Open `recorded.md` in a Markdown preview to see what your reviewer will read.
+`init` creates the document. `note` writes the explanation. `exec` runs the command, prints what it captured and appends the command and result as a pair. Open `recorded.md` to see the [finished walkthrough](docs/examples/locmetry.md).
 
 <details>
 <summary>See how the generated Markdown starts</summary>
 
 ````markdown
-# What would Git remove?
+# How much code ships?
 
-*2026-12-13T11:05:12Z by mdrun 0.1.0*
-<!-- mdrun-id: ed763d35-2156-47c4-9ca1-0abfb71df442 -->
+*2026-12-13T11:19:17Z by mdrun 0.1.0*
+<!-- mdrun-id: 4ce7c8d8-500c-4c01-8d27-3e6828a9e12d -->
 
-Preview a cleanup, including untracked directories.
+Count all JavaScript in the shop, including tests.
 
 ```sh
-git -C sample clean -n -d
+locmetry shop --no-user-config --tables-only
 ```
 
 ```output
-Would remove notes.txt
+ ──────────────────────────────────────────────────────────────────────────────────
+ Language    Files  Lines  Code │ Comments  Blanks │ Prod.  Test  Other │ Test/prod
+ ───────────────────────────────┼──────────────────┼────────────────────┼──────────
+ JavaScript      2      3     3 │        0       0 │     1     2      0 │      2.00
+ ───────────────────────────────┼──────────────────┼────────────────────┼──────────
+ Total           2      3     3 │        0       0 │     1     2      0 │      2.00
 ```
 ````
 
@@ -163,11 +193,44 @@ Your timestamp and document ID will differ. The commands and their results are t
 
 </details>
 
+## Inspect a notebook with mdrun
+
+A colleague sends you [reminders.md](docs/examples/reminders.md). You want to find the filter that selects addresses before running anything. Save the notebook and try this with just mdrun installed.
+
+```sh
+mdrun list reminders.md --filter=.email
+```
+
+```text
+reminders.md:29	block 5	Who should hear from us?	sh	sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
+```
+
+Where is `.email`? The inventory shows the first line of the command, but `--filter` searches its entire text, as well as filenames and headings. Preview the matching block to see the rest.
+
+```sh
+mdrun preview reminders.md 5
+```
+
+````markdown
+```sh
+sqlite3 -batch -init /dev/null -json :memory: < invoices.sql |
+  jq -r '.[].email'
+```
+````
+
+The filter is on the second line. Use the block number from your inventory because edits can move it. Block numbers count parsed blocks from zero, including prose and output. Omit `--filter` to list every command or add `--json` for scripts.
+
+**Neither command executes the document.** Inspect unfamiliar commands before verification. Replay can change files and does not undo those changes. It skips image blocks and runs commands without a recorded output block without checking their result. If an [exit status](docs/guides/reference.md#exit-status) matters, print it as part of the command. A matching error message can pass verification.
+
 ## Ask a coding agent
 
 **For a pull request**, give the agent this prompt in a project with mdrun installed.
 
 > Read `mdrun --help`. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
+
+**For a living notebook**, give the agent a question and a repeatable data source.
+
+> Use mdrun to create a Markdown notebook answering this question. Identify the inputs and explain how to reproduce the analysis. Record the queries and actual results, check the conclusion against the data and explain what would change your answer. Keep private data out of the notebook. Verify it and tell me how to refresh it when new data arrives.
 
 **For a getting-started guide**, ask for a complete task.
 
@@ -177,37 +240,7 @@ Your timestamp and document ID will differ. The commands and their results are t
 
 > Use mdrun to demonstrate the fixed behavior on the smallest input that used to fail. Include a nearby case that already worked. Explain the difference, capture both results and verify the document. State which behavior you checked independently of replay.
 
-## Two CLI case studies
-
-### mdrun — review a walkthrough before running it
-
-A contributor sends you `cleanup.md`. You want to find the command that names `build/` before you run anything. Try this on the handwritten file.
-
-```sh
-mdrun list cleanup.md --filter=build/
-```
-
-```text
-cleanup.md:26	block 8	What would Git remove?	sh	git -C sample clean -n -d -X -- build/
-```
-
-The match is block `8`, starting on line `26`. The block number counts parsed document blocks from zero, including prose and output. Use the number returned for your file, since edits can move it.
-
-```sh
-mdrun preview cleanup.md 8
-```
-
-````markdown
-```sh
-git -C sample clean -n -d -X -- build/
-```
-````
-
-You can see both the dry run and the path restriction. Omit `--filter` to list all three commands. Add `--json` for scripts. The filter also searches headings, filenames and the full text of multiline commands. `preview` shows the whole block even when the inventory displays only its first line.
-
-**Neither command executes the document.** Inspect all unfamiliar commands before verification. Replay can change files and does not undo those changes. It compares recorded output, skips image blocks and runs commands that lack an output block without checking their result. If an exit status matters, [print it as part of the command](docs/guides/reference.md#exit-status). A matching error message can pass verification.
-
-### LOCmetry — replay a Showboat guide unchanged
+## Replay an existing Showboat guide
 
 [LOCmetry](https://github.com/mbackschat/locmetry) measures source code by language and purpose. Its [comparison walkthrough](https://github.com/mbackschat/locmetry/blob/v0.12.0/docs/cli/compare.md) asks a concrete question. If you add one line of TypeScript, where does the increase show up?
 
@@ -218,11 +251,9 @@ The original guide was recorded with **Showboat 0.6.1**. You can inspect and rep
 <details>
 <summary>Try the LOCmetry case study</summary>
 
-Use [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your `PATH`, mdrun, Git, Bash, jq and Python 3. Start in a directory where `locmetry` does not exist.
+Download and unpack the [LOCmetry 0.12.0 source archive](https://github.com/mbackschat/locmetry/archive/refs/tags/v0.12.0.zip). From the unpacked project root, use [LOCmetry 0.12.0](https://github.com/mbackschat/locmetry/releases/tag/v0.12.0) on your `PATH`, mdrun, Bash, jq and Python 3.
 
 ```sh
-git clone --depth 1 --branch v0.12.0 https://github.com/mbackschat/locmetry.git
-cd locmetry
 mdrun list docs/cli/compare.md --filter=--member
 mdrun preview docs/cli/compare.md 14
 ```
@@ -264,7 +295,6 @@ Use the same pattern with your browser tool of choice. [Attach the screenshots w
 
 | Task | What to capture |
 | --- | --- |
-| [Prepare a payment reminder list](docs/examples/reminders.md) | Check invoice totals, then turn the same query into one address per customer. This optional SQLite and jq walkthrough runs offline. |
 | [Test an API](https://simonwillison.net/guides/agentic-engineering-patterns/agentic-manual-testing/) | Send a request to a local test service, read the resource back and show how an invalid request fails. Select stable fields for replay. |
 | [Explain a codebase](https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/) | Extract short passages from the source alongside your explanation. Verification can flag a passage that changed. |
 | [Share a data investigation](https://simonwillison.net/2026/feb/17/chartroom-and-datasette-showboat/) | Record the query and its numbers, then attach a chart so readers can see the trend. |
@@ -381,11 +411,9 @@ Or [download mdrun 0.1.0](https://github.com/mbackschat/mdrun/releases/tag/v0.1.
 
 The standalone executable starts without Rust, Go, Java, Node, Python or Showboat. Your example commands still need their own tools and interpreters.
 
-For the Python and Gradle demos, clone the repository. To build your own executable, use Rust 1.98.1 and run the final command.
+For the notebook, Python and Gradle examples, [download and unpack the source](https://github.com/mbackschat/mdrun/archive/refs/heads/main.zip). To build your own executable, run this from the unpacked project root with Rust 1.98.1.
 
 ```sh
-git clone https://github.com/mbackschat/mdrun.git
-cd mdrun
 cargo build --release --locked
 ```
 
@@ -428,7 +456,7 @@ Global `--workdir DIR` changes where code executes. Document, image and output p
 
 ## Contribute and follow progress
 
-The README tests use Git to create a temporary repository and check all three dry runs. They need no network access or LOCmetry installation.
+The standard tests inspect both examples offline. To replay them with LOCmetry 0.12.0, SQLite and jq on your path, run `cargo test --locked --test integration bootstrap::readme_ -- --include-ignored`.
 
 ```sh
 cargo test --locked

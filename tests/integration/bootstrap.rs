@@ -414,106 +414,136 @@ fn readme_shell(fixture: &Fixture, section: &str) -> Output {
     output
 }
 
-fn cleanup_fixture() -> Fixture {
+const TOUR: &str = include_str!("../../docs/examples/locmetry.md");
+const NOTEBOOK: &str = include_str!("../../docs/examples/reminders.md");
+
+fn readme_fixture() -> Fixture {
     let fixture = Fixture::new();
     std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("mdrun")).unwrap();
-    readme_shell(&fixture, "### Try it in an empty directory");
     fixture
 }
 
 #[test]
-fn readme_cleanup_preview_detects_a_broader_selection_and_preserves_input() {
-    let fixture = cleanup_fixture();
-    let demo = format!(
-        "{}\n",
-        readme_fragment("## What would Git remove?", "````markdown")
-    );
-    let original = fixture.0.join("cleanup.md");
-    fs::write(&original, &demo).unwrap();
-    let verified = readme_shell(&fixture, "### Verify the walkthrough");
-    assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
-
-    let inventory = readme_shell(&fixture, "### mdrun");
+fn readme_examples_show_the_retained_commands_and_captures() {
+    let (title, body) = TOUR.split_once("\n\n").unwrap();
+    let (_, content) = body.split_once("\n\n").unwrap();
     assert_eq!(
-        inventory.stdout,
-        format!("{}\n", readme_fragment("### mdrun", "```text")).as_bytes()
-    );
-    let preview = readme_shell(&fixture, "mdrun list cleanup.md --filter=build/");
-    assert_eq!(
-        preview.stdout,
-        b"```sh\ngit -C sample clean -n -d -X -- build/\n```\n"
-    );
-
-    assert_eq!(
-        preview.stdout,
+        format!("{title}\n\n{content}"),
         format!(
             "{}\n",
-            readme_fragment("mdrun preview cleanup.md 8", "````markdown")
-        )
-        .as_bytes()
-    );
-
-    let changed = demo.replace("clean -n -d -X\n", "clean -n -d -x\n");
-    assert_ne!(changed, demo);
-    fs::write(&original, &changed).unwrap();
-    let mismatch = fixture.run(&["verify", "cleanup.md"]);
-    assert_eq!(mismatch.status.code(), Some(1));
-    assert_eq!(
-        mismatch.stdout,
-        format!("{}\n", readme_fragment("### Change one letter", "```text")).as_bytes()
-    );
-    assert_eq!(fs::read_to_string(&original).unwrap(), changed);
-
-    let updated = fixture.run(&["verify", "cleanup.md", "--output", "candidate.md"]);
-    assert_eq!(updated.status.code(), Some(1));
-    assert_eq!(updated.stdout, mismatch.stdout);
-    assert_eq!(fs::read_to_string(&original).unwrap(), changed);
-    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
-    assert_eq!(
-        candidate,
-        changed.replacen(
-            "Would remove build/\n",
-            "Would remove build/\nWould remove notes.txt\n",
-            1
+            readme_fragment("## Demonstrate a CLI feature", "````markdown")
         )
     );
-    assert!(candidate.contains(&format!(
-        "{}\n",
-        readme_fragment("--output candidate.md", "````markdown")
-    )));
-    assert!(fixture.run(&["verify", "candidate.md"]).status.success());
-    for path in ["sample/notes.txt", "sample/.env", "sample/build/report.txt"] {
-        assert!(fixture.0.join(path).is_file(), "{path}");
-    }
+    let excerpt = readme_fragment("## Record a walkthrough", "````markdown");
+    assert!(TOUR.starts_with(&format!("{excerpt}\n")));
+    assert!(NOTEBOOK.contains(readme_fragment("## Keep a living notebook", "````markdown")));
+    assert!(NOTEBOOK.contains("```output\n85\n```"));
+    assert!(NOTEBOOK.contains("```output\nari@example.org\ncam@example.org\n```"));
 }
 
 #[test]
-fn readme_recording_distinguishes_untracked_ignored_and_scoped_previews() {
-    let fixture = cleanup_fixture();
-    let output = readme_shell(&fixture, "## Record a walkthrough");
+fn readme_finds_a_filter_on_the_second_line_without_the_notebook_tools() {
+    let fixture = readme_fixture();
+    fs::write(fixture.0.join("reminders.md"), NOTEBOOK).unwrap();
+    let section = "## Inspect a notebook with mdrun";
+    let inventory = readme_shell(&fixture, section);
     assert_eq!(
-        output.stdout,
-        b"Would remove notes.txt\nWould remove .env\nWould remove build/\nWould remove build/\n"
+        inventory.stdout,
+        format!("{}\n", readme_fragment(section, "```text")).as_bytes()
     );
-    let recorded = fs::read_to_string(fixture.0.join("recorded.md")).unwrap();
-    let retained = include_str!("../../docs/examples/cleanup.md");
-    let excerpt = readme_fragment("## Record a walkthrough", "````markdown");
-    assert!(retained.starts_with(&format!("{excerpt}\n")));
-    let (recorded_title, recorded_rest) = recorded.split_once("\n\n").unwrap();
-    let (retained_title, retained_rest) = retained.split_once("\n\n").unwrap();
-    assert_eq!(recorded_title, retained_title);
-    // Each init generates its own timestamp and ID; compare all authored content.
-    let content = recorded_rest.split_once("\n\n").unwrap().1;
-    assert_eq!(content, retained_rest.split_once("\n\n").unwrap().1);
+    assert!(String::from_utf8_lossy(&inventory.stdout).contains("block 5\t"));
+    let preview = readme_shell(&fixture, "mdrun list reminders.md --filter=.email");
     assert_eq!(
-        format!("{recorded_title}\n\n{content}"),
+        preview.stdout,
         format!(
             "{}\n",
-            readme_fragment("## What would Git remove?", "````markdown")
+            readme_fragment("mdrun preview reminders.md 5", "````markdown")
         )
+        .as_bytes()
     );
-    fs::write(fixture.0.join("retained.md"), retained).unwrap();
-    assert!(fixture.run(&["verify", "retained.md"]).status.success());
+    assert!(String::from_utf8_lossy(&preview.stdout).contains("jq -r '.[].email'"));
+}
+
+#[test]
+#[ignore = "requires LOCmetry 0.12.0 on PATH"]
+fn readme_locmetry_distinguishes_production_from_colocated_tests() {
+    let fixture = readme_fixture();
+    let path = std::env::var_os("PATH").unwrap();
+    let binary = std::env::split_paths(&path)
+        .map(|p| p.join("locmetry"))
+        .find(|p| p.is_file())
+        .expect("locmetry on PATH");
+    std::os::unix::fs::symlink(binary.canonicalize().unwrap(), fixture.0.join("locmetry")).unwrap();
+    readme_shell(&fixture, "### Try the CLI walkthrough");
+    fs::write(fixture.0.join("tour.md"), TOUR).unwrap();
+    let verified = readme_shell(&fixture, "### Verify the walkthrough");
+    assert!(verified.stdout.is_empty() && verified.stderr.is_empty());
+    let output = readme_shell(&fixture, "## Record a walkthrough");
+    let table = String::from_utf8(output.stdout).unwrap();
+    let counts: Vec<_> = table
+        .lines()
+        .filter(|line| line.trim_start().starts_with("JavaScript"))
+        .map(|line| line.split_whitespace().take(4).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(
+        counts,
+        [["JavaScript", "2", "3", "3"], ["JavaScript", "1", "1", "1"]]
+    );
+    let recorded = fs::read_to_string(fixture.0.join("recorded.md")).unwrap();
+    // Only the timestamp and identifier are specific to each recording.
+    assert_eq!(
+        recorded.split_once("\n\n").unwrap().0,
+        TOUR.split_once("\n\n").unwrap().0
+    );
+    assert_eq!(
+        recorded.splitn(3, "\n\n").nth(2),
+        TOUR.splitn(3, "\n\n").nth(2)
+    );
+}
+
+#[test]
+#[ignore = "requires sqlite3 with JSON support and jq on PATH"]
+fn readme_notebook_recalculates_both_answers_without_overwriting_the_original() {
+    let fixture = Fixture::new();
+    let original = fixture.0.join("reminders.md");
+    let inputs = fixture.0.join("invoices.sql");
+    let sql = include_str!("../../docs/examples/invoices.sql");
+    fs::write(&original, NOTEBOOK).unwrap();
+    fs::write(&inputs, sql).unwrap();
+    let verify = |args: &[&str]| {
+        fixture
+            .command()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let ok = verify(&["verify", "reminders.md"]);
+    assert!(
+        ok.status.success() && ok.stdout.is_empty() && ok.stderr.is_empty(),
+        "{ok:?}"
+    );
+    fs::write(
+        &inputs,
+        sql.replace("'cam@example.org', 30, 0", "'cam@example.org', 30, 1"),
+    )
+    .unwrap();
+    let mismatch = verify(&["verify", "reminders.md", "--output", "candidate.md"]);
+    assert_eq!(mismatch.status.code(), Some(1));
+    assert_eq!(
+        mismatch.stdout,
+        format!("{}\n", readme_fragment("### Record a payment", "```text")).as_bytes()
+    );
+    assert_eq!(fs::read_to_string(original).unwrap(), NOTEBOOK);
+    let candidate = fs::read_to_string(fixture.0.join("candidate.md")).unwrap();
+    assert_eq!(
+        candidate,
+        NOTEBOOK
+            .replace("\n85\n", "\n55\n")
+            .replace("\ncam@example.org\n", "\n")
+    );
+    assert!(candidate.contains(readme_fragment("--output candidate.md", "````markdown")));
+    assert!(verify(&["verify", "candidate.md"]).status.success());
 }
 
 #[test]

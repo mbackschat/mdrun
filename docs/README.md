@@ -1,15 +1,16 @@
 # Documentation
 
-Start with the [Git walkthrough](../README.md#what-would-git-remove) to see how changing one option affects a cleanup preview. Use the guides below to record longer demonstrations, reuse an application's startup or integrate a project with mdrun.
+Start with a [CLI feature demonstration](../README.md#demonstrate-a-cli-feature) or a [living notebook](../README.md#keep-a-living-notebook). Use the guides below to record longer demonstrations, reuse an application's startup or integrate a project with mdrun.
 
 ## Write and check demonstrations
 
 | Task | Read |
 | --- | --- |
 | Write Markdown by hand, capture output or update a recording | [Document guide](guides/documents.md) |
-| Replay the Git dry runs | [Setup](../README.md#try-it-in-an-empty-directory) and [recorded walkthrough](examples/cleanup.md) |
-| Inspect commands and replay an existing Showboat guide | [mdrun and LOCmetry case studies](../README.md#two-cli-case-studies) |
-| Turn a query into a recipient list with SQLite and jq | [Payment reminder walkthrough](examples/reminders.md) |
+| Check how LOCmetry separates production code from tests | [Setup](../README.md#try-the-cli-walkthrough) and [recorded walkthrough](examples/locmetry.md) |
+| Refresh an analysis after a payment with SQLite and jq | [Payment notebook](examples/reminders.md) and [sample invoices](examples/invoices.sql) |
+| Search a multiline command before executing it | [mdrun inventory and preview](../README.md#inspect-a-notebook-with-mdrun) |
+| Replay an existing Showboat recording | [LOCmetry comparison guide](../README.md#replay-an-existing-showboat-guide) |
 | Supply a sample log inside a multiline command | [Recorded grep walkthrough](examples/grep.md) |
 | Inspect the introductory greeting from CLI help | [Recorded greeting](examples/greeting.md) |
 | Find command syntax, exit statuses, paths and environment behavior | [Command reference](guides/reference.md) |
