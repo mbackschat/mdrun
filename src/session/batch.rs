@@ -286,7 +286,152 @@ struct Publisher {
     active: Option<Publishing>,
 }
 
+type Coordinator = JoinHandle<Result<SessionOutcome, String>>;
+
+struct Admission<'a> {
+    options: &'a Options,
+    binding: &'a Binding,
+    baseline: &'a NativeContext,
+    executable: &'a Path,
+    workdir: Option<&'a Path>,
+    execution_deadline: Instant,
+    trace: Option<&'a TraceFile>,
+    failed: &'a Arc<AtomicBool>,
+    completed: mpsc::SyncSender<()>,
+}
+
+impl Admission<'_> {
+    fn start(
+        &self,
+        broker: &CustodyBroker,
+        index: usize,
+        document: &Document,
+    ) -> Result<Coordinator, String> {
+        let document_deadline = Instant::now()
+            .checked_add(Duration::from_millis(self.binding.session_timeout_ms))
+            .unwrap_or(self.execution_deadline)
+            .min(self.execution_deadline);
+        let prepared = PreparedSession::from_context(
+            session_options(self.options),
+            self.binding.clone(),
+            command(self.executable, &document.absolute),
+            self.baseline.clone(),
+            self.workdir,
+            document_deadline,
+        )?
+        .observe_failure(self.failed.clone())
+        .with_trace(self.trace, Some(&document.input), Some(index));
+        let scope = broker
+            .register(
+                format!("document-{index}"),
+                document_deadline,
+                Duration::from_millis(self.binding.cleanup_timeout_ms),
+            )
+            .map_err(|_| "cannot register document custody")?;
+        let stdio = AuthorStdio([
+            File::open("/dev/null")
+                .map_err(|_| "cannot open batch null input")?
+                .into(),
+            private_file(&document.stdout)
+                .map_err(|_| "cannot create document output spool")?
+                .into(),
+            private_file(&document.stderr)
+                .map_err(|_| "cannot create document diagnostics spool")?
+                .into(),
+        ]);
+        let notification = self.completed.clone();
+        let observer = self.failed.clone();
+        thread::Builder::new()
+            .name(format!("mdrun-document-{index}"))
+            .spawn(move || {
+                let result = run_prepared(prepared, stdio, Some(scope));
+                if !result.as_ref().is_ok_and(|outcome| outcome.status == 0) {
+                    observer.store(true, Ordering::Release);
+                }
+                let _ = notification.try_send(());
+                result
+            })
+            .map_err(|_| "cannot start document coordinator".to_owned())
+    }
+}
+
+fn collect_finished(
+    active: &mut Vec<(usize, Coordinator)>,
+    documents: &mut [Document],
+    failed: &AtomicBool,
+) {
+    let mut index = 0;
+    while index < active.len() {
+        if active[index].1.is_finished() {
+            let (document, handle) = active.swap_remove(index);
+            let result = handle
+                .join()
+                .unwrap_or_else(|_| Err("document coordinator panicked".to_owned()));
+            if !result.as_ref().is_ok_and(|outcome| outcome.status == 0) {
+                failed.store(true, Ordering::Release);
+            }
+            documents[document].phase = Phase::Finished(result);
+        } else {
+            index += 1;
+        }
+    }
+}
+
+struct BatchResult {
+    clean: bool,
+    success: bool,
+}
+
+fn finalize(
+    broker: CustodyBroker,
+    cleanup: Duration,
+    failed: bool,
+    error: &mut Option<String>,
+) -> Result<BatchResult, String> {
+    let deadline = Instant::now()
+        .checked_add(cleanup)
+        .ok_or("batch cleanup deadline is not representable")?;
+    let Ok(status) = broker.finish(deadline) else {
+        error.get_or_insert_with(|| "batch cleanup did not establish released custody".to_owned());
+        return Ok(BatchResult {
+            clean: false,
+            success: false,
+        });
+    };
+    let clean = status.stopped && !status.uncertain;
+    Ok(BatchResult {
+        clean,
+        success: clean && !failed && !status.failed && error.is_none(),
+    })
+}
+
 impl Publisher {
+    fn start_ready(
+        &mut self,
+        published: &mut usize,
+        documents: &[Document],
+        executable: &Path,
+        baseline: &NativeContext,
+        workspace: &Path,
+    ) -> Result<(), String> {
+        while self.active.is_none()
+            && *published < documents.len()
+            && matches!(documents[*published].phase, Phase::Finished(_))
+        {
+            if self.start(
+                *published,
+                &documents[*published],
+                executable,
+                baseline,
+                workspace,
+            )? {
+                break;
+            }
+            *published += 1;
+        }
+        Ok(())
+    }
+
     fn start(
         &mut self,
         index: usize,
@@ -376,6 +521,29 @@ impl Publisher {
         } else {
             Ok(completed)
         }
+    }
+}
+
+impl Document {
+    fn report(&self, index: usize) -> serde_json::Value {
+        let mut entry = input_entry(index, &self.input);
+        match &self.phase {
+            Phase::Finished(Ok(outcome)) => {
+                entry["state"] = json!("completed");
+                entry["status"] = json!(outcome.status);
+                entry["session"] = outcome.report.clone();
+            }
+            Phase::Finished(Err(error)) => {
+                entry["state"] = json!("failed");
+                entry["error"] = json!(error);
+            }
+            Phase::Queued => {
+                entry["state"] = json!("not_started");
+                entry["reason"] = json!("admission_stopped");
+            }
+            Phase::Running => unreachable!("all coordinators were joined"),
+        }
+        entry
     }
 }
 
@@ -523,25 +691,22 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
         };
         let failed = Arc::new(AtomicBool::new(false));
         let (completed, incoming) = mpsc::sync_channel(jobs);
-        let mut active: Vec<(usize, JoinHandle<Result<SessionOutcome, String>>)> = Vec::new();
+        let admission = Admission {
+            options,
+            binding: &binding,
+            baseline: &baseline,
+            executable: &executable,
+            workdir,
+            execution_deadline,
+            trace: trace.as_ref(),
+            failed: &failed,
+            completed,
+        };
+        let mut active: Vec<(usize, Coordinator)> = Vec::new();
         let mut next = 0;
         let mut published = 0;
         loop {
-            let mut index = 0;
-            while index < active.len() {
-                if active[index].1.is_finished() {
-                    let (document, handle) = active.swap_remove(index);
-                    let result = handle
-                        .join()
-                        .unwrap_or_else(|_| Err("document coordinator panicked".to_owned()));
-                    if !result.as_ref().is_ok_and(|outcome| outcome.status == 0) {
-                        failed.store(true, Ordering::Release);
-                    }
-                    documents[document].phase = Phase::Finished(result);
-                } else {
-                    index += 1;
-                }
-            }
+            collect_finished(&mut active, &mut documents, &failed);
             let state = broker.status();
             match publisher.poll() {
                 Ok(Some(index)) => published = index + 1,
@@ -570,70 +735,10 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
                 // Reserving this ordinal admits its slot; later failure drains that scope.
                 let index = next;
                 next += 1;
-                let document_deadline = Instant::now()
-                    .checked_add(session)
-                    .unwrap_or(execution_deadline)
-                    .min(execution_deadline);
-                let admission = (|| -> Result<_, String> {
-                    let prepared = PreparedSession::from_context(
-                        session_options(options),
-                        binding.clone(),
-                        command(&executable, &documents[index].absolute),
-                        baseline.clone(),
-                        workdir,
-                        document_deadline,
-                    )?
-                    .observe_failure(failed.clone())
-                    .with_trace(
-                        trace.as_ref(),
-                        Some(&documents[index].input),
-                        Some(index),
-                    );
-                    let scope = broker
-                        .register(
-                            format!("document-{index}"),
-                            document_deadline,
-                            Duration::from_millis(binding.cleanup_timeout_ms),
-                        )
-                        .map_err(|_| "cannot register document custody")?;
-                    let stdio = AuthorStdio([
-                        File::open("/dev/null")
-                            .map_err(|_| "cannot open batch null input")?
-                            .into(),
-                        private_file(&documents[index].stdout)
-                            .map_err(|_| "cannot create document output spool")?
-                            .into(),
-                        private_file(&documents[index].stderr)
-                            .map_err(|_| "cannot create document diagnostics spool")?
-                            .into(),
-                    ]);
-                    Ok((prepared, scope, stdio))
-                })();
-                match admission {
-                    Ok((prepared, scope, stdio)) => {
-                        let notification = completed.clone();
-                        let observer = failed.clone();
-                        match thread::Builder::new()
-                            .name(format!("mdrun-document-{index}"))
-                            .spawn(move || {
-                                let result = run_prepared(prepared, stdio, Some(scope));
-                                if !result.as_ref().is_ok_and(|outcome| outcome.status == 0) {
-                                    observer.store(true, Ordering::Release);
-                                }
-                                let _ = notification.try_send(());
-                                result
-                            }) {
-                            Ok(handle) => {
-                                documents[index].phase = Phase::Running;
-                                active.push((index, handle));
-                            }
-                            Err(_) => {
-                                failed.store(true, Ordering::Release);
-                                documents[index].phase = Phase::Finished(Err(
-                                    "cannot start document coordinator".to_owned(),
-                                ));
-                            }
-                        }
+                match admission.start(&broker, index, &documents[index]) {
+                    Ok(handle) => {
+                        documents[index].phase = Phase::Running;
+                        active.push((index, handle));
                     }
                     Err(error) => {
                         failed.store(true, Ordering::Release);
@@ -641,26 +746,18 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
                     }
                 }
             }
-            while batch_error.is_none()
-                && publisher.active.is_none()
-                && published < documents.len()
-                && matches!(documents[published].phase, Phase::Finished(_))
-            {
-                match publisher.start(
-                    published,
-                    &documents[published],
+            if batch_error.is_none()
+                && let Err(error) = publisher.start_ready(
+                    &mut published,
+                    &documents,
                     &executable,
                     &baseline,
                     &workspace.path,
-                ) {
-                    Ok(true) => break,
-                    Ok(false) => published += 1,
-                    Err(error) => {
-                        failed.store(true, Ordering::Release);
-                        broker.stop();
-                        batch_error.get_or_insert(error);
-                    }
-                }
+                )
+            {
+                failed.store(true, Ordering::Release);
+                broker.stop();
+                batch_error = Some(error);
             }
             if active.is_empty()
                 && (failed.load(Ordering::Acquire) || next == documents.len())
@@ -671,23 +768,15 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
             }
             let _ = incoming.recv_timeout(TICK);
         }
-        let cleanup_deadline = Instant::now()
-            .checked_add(cleanup)
-            .ok_or("batch cleanup deadline is not representable")?;
-        let status = broker.finish(cleanup_deadline).unwrap_or_else(|_| {
-            batch_error.get_or_insert_with(|| {
-                "batch cleanup did not establish released custody".to_owned()
-            });
-            super::broker::BrokerStatus {
-                failed: true,
-                uncertain: true,
-                ..Default::default()
-            }
-        });
-        clean = status.stopped && !status.uncertain;
+        let result = finalize(
+            broker,
+            cleanup,
+            failed.load(Ordering::Acquire),
+            &mut batch_error,
+        )?;
+        clean = result.clean;
+        success = result.success;
         workspace.retained = !clean;
-        success =
-            !failed.load(Ordering::Acquire) && !status.failed && clean && batch_error.is_none();
         Ok(())
     })();
     if let Err(error) = managed {
@@ -696,26 +785,7 @@ pub fn run(options: &Options, files: &[PathBuf], workdir: Option<&Path>) -> Resu
     let entries: Vec<_> = documents
         .iter()
         .enumerate()
-        .map(|(index, document)| {
-            let mut entry = input_entry(index, &document.input);
-            match &document.phase {
-                Phase::Finished(Ok(outcome)) => {
-                    entry["state"] = json!("completed");
-                    entry["status"] = json!(outcome.status);
-                    entry["session"] = outcome.report.clone();
-                }
-                Phase::Finished(Err(error)) => {
-                    entry["state"] = json!("failed");
-                    entry["error"] = json!(error);
-                }
-                Phase::Queued => {
-                    entry["state"] = json!("not_started");
-                    entry["reason"] = json!("admission_stopped");
-                }
-                Phase::Running => unreachable!("all coordinators were joined"),
-            }
-            entry
-        })
+        .map(|(index, document)| document.report(index))
         .collect();
     let report = json!({"version":1,"tool":{"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")},
     "binding":{"name":binding.name,"artifact_id":binding.artifact_id},"outcome":if success {"success"} else {"failure"},

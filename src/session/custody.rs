@@ -624,6 +624,29 @@ struct Scope {
     failed: bool,
 }
 
+enum GroupScope {
+    Standalone,
+    Running(Duration),
+    Closed,
+    Invalid,
+}
+
+impl GroupKey {
+    fn resolve(&self, scopes: &[Scope]) -> GroupScope {
+        match &self.scope {
+            None if scopes.is_empty() => GroupScope::Standalone,
+            None => GroupScope::Invalid,
+            Some(id) => match scopes.iter().find(|scope| &scope.id == id) {
+                None => GroupScope::Invalid,
+                Some(scope) if scope.phase == ScopePhase::Running => {
+                    GroupScope::Running(scope.cleanup_timeout)
+                }
+                Some(_) => GroupScope::Closed,
+            },
+        }
+    }
+}
+
 /// Flattens a group event for an unscoped consumer, which has no admission phase and treats rejection as a fault.
 impl From<GroupEvent> for CustodyEvent {
     fn from(event: GroupEvent) -> Self {
@@ -926,22 +949,14 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                     if !stopping && !admission_failed =>
                 {
                     let key = GroupKey { scope, id };
-                    let registered = key
-                        .scope
-                        .as_ref()
-                        .and_then(|id| scopes.iter().find(|scope| &scope.id == id));
-                    let invalid_scope = if key.scope.is_some() {
-                        registered.is_none()
-                    } else {
-                        !scopes.is_empty()
+                    let target = key.resolve(&scopes);
+                    let cleanup_timeout = match target {
+                        GroupScope::Running(timeout) => timeout,
+                        _ => Duration::from_millis(config.cleanup_timeout_ms),
                     };
-                    let cleanup_timeout = registered
-                        .map_or(Duration::from_millis(config.cleanup_timeout_ms), |scope| {
-                            scope.cleanup_timeout
-                        });
                     if validate_spawn(&key.id, &spec).is_err()
                         || descriptors.len() != 3
-                        || invalid_scope
+                        || matches!(target, GroupScope::Invalid)
                     {
                         admission_failed = true;
                         emit(
@@ -952,7 +967,7 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                                 reason: "invalid custody launch request".to_owned(),
                             },
                         );
-                    } else if registered.is_some_and(|scope| scope.phase != ScopePhase::Running) {
+                    } else if matches!(target, GroupScope::Closed) {
                         emit_group(
                             &mut owner,
                             &mut owner_alive,
@@ -1070,19 +1085,9 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                     if descriptors.is_empty() =>
                 {
                     let key = GroupKey { scope, id };
-                    let registered = key
-                        .scope
-                        .as_ref()
-                        .and_then(|id| scopes.iter().find(|scope| &scope.id == id));
-                    let invalid_scope = if key.scope.is_some() {
-                        registered.is_none()
-                    } else {
-                        !scopes.is_empty()
-                    };
-                    let invalid_scope = invalid_scope || key.id.is_empty() || key.id.len() > 128;
-                    if !invalid_scope
-                        && registered.is_some_and(|scope| scope.phase != ScopePhase::Running)
-                    {
+                    let target = key.resolve(&scopes);
+                    let valid_id = !key.id.is_empty() && key.id.len() <= 128;
+                    if valid_id && matches!(target, GroupScope::Closed) {
                         emit_group(
                             &mut owner,
                             &mut owner_alive,
@@ -1092,7 +1097,8 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                                 reason: "scope admission closed".to_owned(),
                             },
                         );
-                    } else if !invalid_scope
+                    } else if valid_id
+                        && !matches!(target, GroupScope::Invalid)
                         && let Some(group) = groups.iter_mut().find(|group| group.key == key)
                     {
                         stop_group(group);
