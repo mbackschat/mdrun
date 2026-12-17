@@ -607,6 +607,116 @@ fn diagnostic_publisher_expires_without_an_owner_monitor() {
     assert_eq!(status.signal(), Some(libc::SIGALRM));
 }
 
+fn publication_processes(pid: u32) -> String {
+    // Capture descendants while their parent is alive, without arguments or environment.
+    let output = match Command::new("ps")
+        .args(["-axo", "pid=,ppid=,pgid=,stat=,wchan="])
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        Ok(output) => return format!("ps failed: {}", output.status),
+        Err(error) => return format!("ps unavailable: {error}"),
+    };
+    let processes = String::from_utf8_lossy(&output.stdout);
+    let mut owned = std::collections::BTreeSet::from([pid]);
+    let rows: Vec<_> = processes
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            Some((
+                fields.next()?.parse::<u32>().ok()?,
+                fields.next()?.parse::<u32>().ok()?,
+                line,
+            ))
+        })
+        .collect();
+    loop {
+        let before = owned.len();
+        for &(child, parent, _) in &rows {
+            if owned.contains(&parent) {
+                owned.insert(child);
+            }
+        }
+        if owned.len() == before {
+            break;
+        }
+    }
+    rows.into_iter()
+        .filter(|(id, _, _)| owned.contains(id))
+        .map(|(_, _, line)| line)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn publication_evidence(fixture: &Fixture, temporary: &std::path::Path, pid: u32) -> String {
+    fixture.1.set(true);
+    let mut snapshots = Vec::new();
+    let mut progress = Vec::new();
+    for workspace in fs::read_dir(temporary).into_iter().flatten().flatten() {
+        if let Ok(state) = fs::read_to_string(workspace.path().join("custody.status.json")) {
+            snapshots.push(state);
+        }
+        for file in fs::read_dir(workspace.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = file.file_name();
+            let name = name.to_string_lossy();
+            if (name.ends_with(".publication.json")
+                || name.ends_with(".stdout")
+                || name.ends_with(".stderr"))
+                && let Ok(metadata) = file.metadata()
+            {
+                progress.push(format!("{name}={}", metadata.len()));
+            }
+        }
+    }
+    let mut stderr = Vec::new();
+    if let Ok(file) = fs::File::open(fixture.0.join("stderr")) {
+        let _ = file.take(4096).read_to_end(&mut stderr);
+    }
+    format!(
+        "fixture {} report={} files={progress:?} custody={snapshots:?} stderr={}\npid ppid pgid stat wchan\n{}",
+        fixture.0.display(),
+        fixture.0.join("batch.json").exists(),
+        String::from_utf8_lossy(&stderr),
+        publication_processes(pid)
+    )
+}
+
+#[test]
+fn publication_timeout_captures_live_wait_state_before_teardown() {
+    let fixture = Fixture::new();
+    let temporary = fixture.0.join("temporary");
+    fs::create_dir_all(temporary.join("workspace")).unwrap();
+    fixture.write(
+        "temporary/workspace/custody.status.json",
+        br#"{"status":"active"}"#,
+    );
+    fixture.write("temporary/workspace/0.publication.json", b"private");
+    let mut batch = OwnedBatch(Command::new("/bin/sleep").arg("15").spawn().unwrap());
+    let pid = batch.0.id();
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        batch.finish_within_diagnostics(Duration::ZERO, || {
+            publication_evidence(&fixture, &temporary, pid)
+        })
+    }))
+    .unwrap_err();
+    assert!(fixture.1.replace(false));
+    let evidence = failure.downcast_ref::<String>().unwrap();
+    assert!(evidence.contains("active"));
+    assert!(evidence.contains("0.publication.json=7"));
+    assert!(evidence.contains("report=false"));
+    assert!(
+        evidence
+            .lines()
+            .any(|line| line.split_whitespace().next() == Some(&pid.to_string()))
+    );
+    assert!(!evidence.contains("private") && !evidence.contains("/bin/sleep"));
+    assert!(batch.0.try_wait().unwrap().is_none());
+}
+
 #[test]
 fn publication_unread_stdout_cannot_hold_batch_past_its_deadline() {
     let fixture = Fixture::new();
@@ -641,21 +751,9 @@ fn publication_unread_stdout_cannot_hold_batch_past_its_deadline() {
             .spawn()
             .unwrap(),
     );
+    let pid = batch.0.id();
     let status = batch.finish_within_diagnostics(Duration::from_secs(6), || {
-        fixture.1.set(true);
-        let snapshots: Vec<_> = fs::read_dir(&temporary)
-            .unwrap()
-            .filter_map(|entry| {
-                let path = entry.ok()?.path().join("custody.status.json");
-                fs::read_to_string(path).ok()
-            })
-            .collect();
-        format!(
-            "fixture {}; custody: {}; stderr: {}",
-            fixture.0.display(),
-            snapshots.join("; "),
-            String::from_utf8_lossy(&fs::read(fixture.0.join("stderr")).unwrap_or_default())
-        )
+        publication_evidence(&fixture, &temporary, pid)
     });
     assert!(!status.success());
     let report = fixture.report();
