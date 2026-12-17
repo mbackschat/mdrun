@@ -649,6 +649,22 @@ mod tests {
     }
 
     #[test]
+    fn global_stop_is_the_last_native_request_even_when_a_scope_disappears() {
+        for lost in [false, true] {
+            let (entry, _events) = entry(ScopePhase::Running);
+            entry.signals.lost.store(lost, Ordering::Release);
+            entry.signals.stop.store(!lost, Ordering::Release);
+            let mut scopes = BTreeMap::from([("active".to_owned(), entry)]);
+            let status = Mutex::new(BrokerStatus::default());
+            forward_scope_stops(&mut scopes, &status, true, |_| {
+                Err(io::ErrorKind::BrokenPipe.into())
+            })
+            .unwrap();
+            assert_eq!(status.lock().unwrap().failed, lost);
+        }
+    }
+
+    #[test]
     fn delivered_scope_event_wakes_its_coordinator() {
         let (entry, receiver) = entry(ScopePhase::Running);
         let wakeup = super::super::wakeup::Wakeup::new().unwrap();
@@ -1049,6 +1065,30 @@ fn deliver(entry: &Entry, event: CustodyEvent, status: &Mutex<BrokerStatus>, sto
     }
 }
 
+fn forward_scope_stops(
+    scopes: &mut BTreeMap<String, Entry>,
+    status: &Mutex<BrokerStatus>,
+    stop_sent: bool,
+    mut send: impl FnMut(&OwnerRequest) -> io::Result<()>,
+) -> io::Result<()> {
+    for (scope, entry) in scopes {
+        let lost = entry.signals.lost.load(Ordering::Acquire);
+        if !entry.phase.terminal() && lost {
+            status.lock().unwrap().failed = true;
+        }
+        if !stop_sent
+            && entry.phase == ScopePhase::Running
+            && (lost || entry.signals.stop.load(Ordering::Acquire))
+        {
+            send(&OwnerRequest::StopScope {
+                scope: scope.clone(),
+            })?;
+            entry.phase = ScopePhase::Stopping;
+        }
+    }
+    Ok(())
+}
+
 fn serve(
     mut custody: Custody,
     requests: Receiver<Request>,
@@ -1068,23 +1108,9 @@ fn serve(
                 let _guard = status.lock().unwrap();
                 changed.notify_all();
             }
-            for (scope, entry) in &mut scopes {
-                let lost = entry.signals.lost.load(Ordering::Acquire);
-                if !entry.phase.terminal() && lost {
-                    status.lock().unwrap().failed = true;
-                }
-                if entry.phase == ScopePhase::Running
-                    && (lost || entry.signals.stop.load(Ordering::Acquire))
-                {
-                    custody.request(
-                        &OwnerRequest::StopScope {
-                            scope: scope.clone(),
-                        },
-                        &[],
-                    )?;
-                    entry.phase = ScopePhase::Stopping;
-                }
-            }
+            forward_scope_stops(&mut scopes, status, stop_sent, |request| {
+                custody.request(request, &[])
+            })?;
             let request = requests.try_recv();
             let progressed = request.is_ok();
             if progressed {
