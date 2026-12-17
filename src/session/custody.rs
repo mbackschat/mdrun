@@ -777,6 +777,26 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
     send_packet(&mut owner, &CustodyEvent::Ready, &[])?;
     loop {
         let owner_readable = owner_alive && readable(&owner, Duration::from_millis(10))?;
+        let request = owner_readable.then(|| receive_packet::<OwnerRequest>(&mut owner));
+        // A queued request or a partial control read can outlive its admission budget.
+        let expired = !stopping
+            && (INTERRUPTED.load(Ordering::Relaxed)
+                || started.elapsed() >= Duration::from_millis(config.session_timeout_ms));
+        if expired {
+            admission_failed = true;
+            emit(
+                &mut owner,
+                &mut owner_alive,
+                &CustodyEvent::Fault {
+                    reason: if INTERRUPTED.load(Ordering::Relaxed) {
+                        "custodian interrupted"
+                    } else {
+                        "session deadline expired"
+                    }
+                    .to_owned(),
+                },
+            );
+        }
         for scope in &mut scopes {
             if scope.phase == ScopePhase::Running
                 && scope.started.elapsed() >= scope.session_timeout
@@ -795,8 +815,8 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                 );
             }
         }
-        if owner_readable {
-            match receive_packet::<OwnerRequest>(&mut owner) {
+        if let Some(request) = request.filter(|_| !expired) {
+            match request {
                 Ok(Some((
                     OwnerRequest::RegisterScope {
                         scope,
@@ -1078,24 +1098,6 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                     );
                 }
             }
-        }
-        if !stopping
-            && (INTERRUPTED.load(Ordering::Relaxed)
-                || started.elapsed() >= Duration::from_millis(config.session_timeout_ms))
-        {
-            admission_failed = true;
-            emit(
-                &mut owner,
-                &mut owner_alive,
-                &CustodyEvent::Fault {
-                    reason: if INTERRUPTED.load(Ordering::Relaxed) {
-                        "custodian interrupted"
-                    } else {
-                        "session deadline expired"
-                    }
-                    .to_owned(),
-                },
-            );
         }
         if !owner_alive || admission_failed {
             stopping = true;
@@ -1651,8 +1653,9 @@ mod tests {
             std::env::temp_dir().join(format!("mdrun-pregrant-effect-{}", uuid::Uuid::new_v4()));
         let (mut control, bootstrap) = UnixStream::pair().unwrap();
         configure_control(&control).unwrap();
-        let lease = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = lease.local_addr().unwrap();
+        // Observe the last copy of this lease directly. A TCP port can be reclaimed
+        // by another process between anchor exit and the release assertion.
+        let (lease, observer) = UnixStream::pair().unwrap();
         let mut child = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -1700,13 +1703,8 @@ mod tests {
                         if child.try_wait()?.is_some() {
                             return Err(io::Error::other("uncertain anchor exited"));
                         }
-                        match TcpListener::bind(address) {
-                            Err(error) if error.kind() == io::ErrorKind::AddrInUse => {}
-                            _ => {
-                                return Err(io::Error::other(
-                                    "uncertain anchor released its lease",
-                                ));
-                            }
+                        if readable(&observer, Duration::ZERO)? {
+                            return Err(io::Error::other("uncertain anchor released its lease"));
                         }
                         if Instant::now() >= until {
                             break;
@@ -1726,12 +1724,22 @@ mod tests {
                 )));
             }
             std::thread::sleep(ack_delay);
+            if readable(&observer, Duration::ZERO)? {
+                return Err(io::Error::other(
+                    "lease released before sweep acknowledgement",
+                ));
+            }
             send_packet(&mut control, &AnchorRequest::SweepAck, &[])?;
             let deadline = Instant::now() + Duration::from_secs(2);
             loop {
                 if let Some(status) = child.try_wait()? {
                     if status.signal() == Some(libc::SIGKILL) {
-                        TcpListener::bind(address)?;
+                        if !readable(
+                            &observer,
+                            deadline.saturating_duration_since(Instant::now()),
+                        )? {
+                            return Err(io::Error::other("lease survived anchor exit"));
+                        }
                         return Ok(());
                     }
                     return Err(io::Error::other("anchor exited without its self-sweep"));

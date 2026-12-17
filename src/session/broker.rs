@@ -640,6 +640,24 @@ mod tests {
     }
 
     #[test]
+    fn terminal_clean_packet_cannot_erase_an_earlier_uncertainty() {
+        let mut scopes = BTreeMap::new();
+        let status = Mutex::new(BrokerStatus::default());
+        let stop = AtomicBool::new(false);
+        for event in [
+            CustodyEvent::Uncertain {
+                id: None,
+                reason: "lost group".to_owned(),
+            },
+            CustodyEvent::Stopped { clean: true },
+        ] {
+            dispatch_event(event, &mut scopes, &status, &stop);
+        }
+        let state = status.lock().unwrap();
+        assert!(state.uncertain && state.failed && !state.stopped);
+    }
+
+    #[test]
     fn impossible_registration_completion_or_group_attribution_stops_the_batch() {
         for (phase, event) in [
             (
@@ -1155,8 +1173,8 @@ fn dispatch_event(
         }
         CustodyEvent::Stopped { clean } => {
             let mut state = status.lock().unwrap();
-            state.stopped = *clean;
-            state.uncertain = !clean;
+            state.uncertain |= !clean;
+            state.stopped = !state.uncertain;
             state.failed |= !clean || scopes.values().any(|entry| !entry.phase.terminal());
             return true;
         }

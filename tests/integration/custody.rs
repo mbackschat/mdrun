@@ -762,6 +762,35 @@ fn cooperative_payload_fixture() {
 }
 
 #[test]
+fn global_deadline_precedes_a_queued_registration() {
+    let directory = Directory::new();
+    let reservation = super::ports::Reservation::new();
+    let mut controller = Controller::start(&directory.0, reservation, 500);
+    let frozen = FrozenParent::new(
+        &mut controller.child,
+        Instant::now() + Duration::from_secs(2),
+    )
+    .unwrap();
+    let packet = serde_json::to_vec(&json!({
+        "message":{"kind":"register_scope","scope":"queued","session_timeout_ms":1000,"cleanup_timeout_ms":500},
+        "descriptors":0
+    })).unwrap();
+    controller
+        .stream
+        .write_all(&(packet.len() as u32).to_be_bytes())
+        .unwrap();
+    controller.stream.write_all(&packet).unwrap();
+    std::thread::sleep(Duration::from_millis(550));
+    drop(frozen);
+    assert_eq!(
+        controller.receive(),
+        json!({"kind":"fault","reason":"session deadline expired"})
+    );
+    assert_eq!(controller.receive(), json!({"kind":"stopped","clean":true}));
+    assert!(!controller.child.wait().unwrap().success());
+}
+
+#[test]
 fn watchdog_failure_is_distinct_from_successful_cleanup() {
     let directory = Directory::new();
     let reservation = super::ports::Reservation::new();
