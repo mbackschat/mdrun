@@ -1,5 +1,5 @@
 use std::io::{self, Read, Write};
-use std::os::fd::{AsRawFd, BorrowedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,37 +56,58 @@ impl Wakeup {
     }
 
     pub(super) fn wait<'a>(
-        &self,
+        &'a self,
         timeout: Duration,
         sources: impl IntoIterator<Item = BorrowedFd<'a>>,
     ) -> io::Result<bool> {
-        let mut entries = vec![libc::pollfd {
-            fd: self.reader.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        }];
-        entries.extend(sources.into_iter().map(|source| libc::pollfd {
+        wait_readable(timeout, std::iter::once(self.reader.as_fd()).chain(sources))
+    }
+}
+
+pub(super) fn wait_readable<'a>(
+    timeout: Duration,
+    sources: impl IntoIterator<Item = BorrowedFd<'a>>,
+) -> io::Result<bool> {
+    let mut entries: Vec<_> = sources
+        .into_iter()
+        .map(|source| libc::pollfd {
             fd: source.as_raw_fd(),
             events: libc::POLLIN,
             revents: 0,
-        }));
-        let milliseconds = timeout.as_millis().min(i32::MAX as u128) as i32;
-        let result = unsafe { libc::poll(entries.as_mut_ptr(), entries.len() as _, milliseconds) };
-        if result < 0 {
-            let error = io::Error::last_os_error();
-            if error.kind() == io::ErrorKind::Interrupted {
-                return Ok(false);
-            }
-            return Err(error);
+        })
+        .collect();
+    let milliseconds = timeout.as_millis().min(i32::MAX as u128) as i32;
+    let result = unsafe { libc::poll(entries.as_mut_ptr(), entries.len() as _, milliseconds) };
+    if result < 0 {
+        let error = io::Error::last_os_error();
+        if error.kind() == io::ErrorKind::Interrupted {
+            return Ok(false);
         }
-        Ok(result != 0)
+        return Err(error);
     }
+    Ok(result != 0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn anchor_data_and_eof_wake_an_idle_owner() {
+        let (owner, _peer) = UnixStream::pair().unwrap();
+        let (mut anchor, mut peer) = UnixStream::pair().unwrap();
+        let ready = |anchor: &UnixStream| {
+            wait_readable(Duration::ZERO, [owner.as_fd(), anchor.as_fd()]).unwrap()
+        };
+        assert!(!ready(&anchor));
+        peer.write_all(&[1]).unwrap();
+        assert!(ready(&anchor));
+        anchor.read_exact(&mut [0]).unwrap();
+        assert!(!ready(&anchor));
+        drop(peer);
+        assert!(ready(&anchor));
+    }
 
     #[test]
     fn enqueue_between_scan_and_wait_remains_observable() {

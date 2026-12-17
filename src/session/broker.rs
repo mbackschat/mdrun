@@ -1,15 +1,16 @@
 use super::custody::{Custody, CustodyEvent, GroupEvent, GroupKey, OwnerRequest, SpawnSpec};
-use super::wakeup::Notifier;
+use super::wakeup::{Notifier, Wakeup};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
 const TICK: Duration = Duration::from_millis(5);
 const EVENT_CAPACITY: usize = 16;
 
@@ -56,6 +57,7 @@ impl CustodyAccess {
             Self::Standalone(custody) => custody.stop(),
             Self::Scoped(custody) => {
                 custody.signals.stop.store(true, Ordering::Release);
+                custody.wake.notify();
                 Ok(())
             }
         }
@@ -115,6 +117,8 @@ enum Request {
 }
 
 pub struct CustodyBroker {
+    wake: Notifier,
+    changed: Arc<Condvar>,
     requests: SyncSender<Request>,
     stop: Arc<AtomicBool>,
     status: Arc<Mutex<BrokerStatus>>,
@@ -133,14 +137,27 @@ impl CustodyBroker {
         let status = Arc::new(Mutex::new(BrokerStatus::default()));
         let pid = custody.pid();
         let status_path = custody.status_path().to_owned();
+        let wakeup = Wakeup::new()?;
+        let wake = wakeup.notifier();
+        let changed = Arc::new(Condvar::new());
+        let thread_changed = changed.clone();
         let thread_stop = stop.clone();
         let thread_status = status.clone();
         let thread = thread::Builder::new()
             .name("mdrun-custody-broker".to_owned())
             .spawn(move || {
-                serve(custody, receiver, &thread_stop, &thread_status);
+                serve(
+                    custody,
+                    receiver,
+                    &thread_stop,
+                    &thread_status,
+                    wakeup,
+                    &thread_changed,
+                );
             })?;
         Ok(Self {
+            wake,
+            changed,
             requests,
             stop,
             status,
@@ -169,6 +186,8 @@ impl CustodyBroker {
         let (events, receiver) = mpsc::sync_channel(capacity);
         let signals = Arc::new(Signals::default());
         let handle = ScopedCustody {
+            wake: self.wake.clone(),
+            changed: self.changed.clone(),
             scope: scope.clone(),
             requests: self.requests.clone(),
             events: receiver,
@@ -201,21 +220,36 @@ impl CustodyBroker {
     }
 
     pub fn stop(&self) {
+        let _guard = self
+            .status
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         self.stop.store(true, Ordering::Release);
+        self.changed.notify_all();
+        self.wake.notify();
     }
 
     pub fn finish(mut self, deadline: Instant) -> io::Result<BrokerStatus> {
-        self.stop.store(true, Ordering::Release);
-        while !self.status().finished {
-            remaining(deadline)?;
-            thread::sleep(TICK);
+        self.stop();
+        let mut state = self.status.lock().unwrap();
+        while !state.finished {
+            state = self
+                .changed
+                .wait_timeout(state, remaining(deadline)?)
+                .unwrap()
+                .0;
         }
+        drop(state);
         if self.thread.take().unwrap().join().is_err() {
             return Err(io::Error::other("custody broker panicked"));
         }
         Ok(self.status())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/integration/allocator.rs"]
+mod allocator;
 
 #[cfg(test)]
 mod tests {
@@ -240,17 +274,17 @@ mod tests {
             let directory =
                 std::env::temp_dir().join(format!("mdrun-broker-{}", uuid::Uuid::new_v4()));
             fs::create_dir(&directory).unwrap();
-            let address = TcpListener::bind("127.0.0.1:0")
-                .unwrap()
-                .local_addr()
-                .unwrap();
+            let (allocation, listener) = allocator::reserve();
+            let address = listener.local_addr().unwrap();
             let config = CustodyConfig {
                 resources: vec![address],
                 session_timeout_ms: 20000,
                 cleanup_timeout_ms: 1000,
             };
+            drop(listener);
             let custody =
                 Custody::start(&executable, &directory.join("custody.json"), &config).unwrap();
+            drop(allocation);
             Self {
                 broker: Some(CustodyBroker::start(custody, 1).unwrap()),
                 directory,
@@ -355,6 +389,15 @@ mod tests {
 
     #[test]
     #[ignore = "requires MDRUN_NATIVE_TEST_BIN pointing to the separately built native binary"]
+    fn native_fixture_cannot_collide_with_automatic_client_ports() {
+        let mut fixture = Fixture::new();
+        let (first, last) = allocator::automatic_port_range().unwrap();
+        assert!(!(first..=last).contains(&fixture.address.port()));
+        assert!(fixture.finish().stopped);
+    }
+
+    #[test]
+    #[ignore = "requires MDRUN_NATIVE_TEST_BIN pointing to the separately built native binary"]
     fn native_scopes_interleave_without_crossing_descriptors_or_releasing_the_batch_lease() {
         let mut fixture = Fixture::new();
         let mut first = fixture.scope("first");
@@ -452,6 +495,38 @@ mod tests {
     }
 
     #[test]
+    fn stop_wakes_waiters_even_when_the_native_writer_is_busy() {
+        let wake = Wakeup::new().unwrap();
+        let broker = CustodyBroker {
+            wake: wake.notifier(),
+            changed: Arc::new(Condvar::new()),
+            requests: mpsc::sync_channel(1).0,
+            stop: Arc::new(AtomicBool::new(false)),
+            status: Arc::new(Mutex::new(BrokerStatus::default())),
+            pid: 0,
+            status_path: PathBuf::new(),
+            thread: None,
+        };
+        thread::scope(|scope| {
+            let state = broker.status.lock().unwrap();
+            scope.spawn(|| {
+                drop(broker.status.lock().unwrap());
+                broker.stop();
+            });
+            let deadline = Instant::now() + Duration::from_secs(2);
+            let mut guard = state;
+            while !broker.stop.load(Ordering::Acquire) {
+                let (next, timeout) = broker
+                    .changed
+                    .wait_timeout(guard, remaining(deadline).unwrap())
+                    .unwrap();
+                assert!(!timeout.timed_out());
+                guard = next;
+            }
+        });
+    }
+
+    #[test]
     fn stop_and_coordinator_loss_do_not_depend_on_ordinary_queue_capacity() {
         let (requests, receiver) = mpsc::sync_channel(1);
         let (events, incoming) = mpsc::sync_channel(1);
@@ -465,7 +540,10 @@ mod tests {
                 signals: signals.clone(),
             })
             .unwrap_or_else(|_| panic!("empty queue rejected request"));
+        let broker = Wakeup::new().unwrap();
         let mut custody = CustodyAccess::Scoped(ScopedCustody {
+            wake: broker.notifier(),
+            changed: Arc::new(Condvar::new()),
             scope: "queued".to_owned(),
             requests,
             events: incoming,
@@ -482,9 +560,12 @@ mod tests {
         assert!(signals.notifier.lock().unwrap().is_some());
         custody.stop().unwrap();
         assert!(signals.stop.load(Ordering::Acquire));
+        assert!(broker.wait(Duration::ZERO, []).unwrap());
+        broker.clear().unwrap();
         drop(custody);
         assert!(signals.notifier.lock().unwrap().is_none());
         assert!(signals.lost.load(Ordering::Acquire));
+        assert!(broker.wait(Duration::ZERO, []).unwrap());
         assert!(matches!(receiver.try_recv(), Ok(Request::Register { .. })));
         assert!(matches!(
             receiver.try_recv(),
@@ -499,6 +580,8 @@ mod tests {
         let batch_stop = Arc::new(AtomicBool::new(false));
         let status = Arc::new(Mutex::new(BrokerStatus::default()));
         let mut custody = ScopedCustody {
+            wake: Wakeup::new().unwrap().notifier(),
+            changed: Arc::new(Condvar::new()),
             scope: "closed".to_owned(),
             requests,
             events: incoming,
@@ -791,11 +874,13 @@ mod tests {
 
 impl Drop for CustodyBroker {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
+        self.stop();
     }
 }
 
 pub struct ScopedCustody {
+    changed: Arc<Condvar>,
+    wake: Notifier,
     scope: String,
     requests: SyncSender<Request>,
     events: Receiver<CustodyEvent>,
@@ -810,16 +895,24 @@ pub struct ScopedCustody {
 
 impl ScopedCustody {
     fn send(&self, mut request: Request) -> io::Result<()> {
+        let mut state = self.status.lock().unwrap();
         loop {
             remaining(self.deadline)?;
-            if self.batch_stop.load(Ordering::Acquire) || self.status.lock().unwrap().finished {
+            if self.batch_stop.load(Ordering::Acquire) || state.finished {
                 return Err(io::Error::other("custody broker stopped"));
             }
             match self.requests.try_send(request) {
-                Ok(()) => return Ok(()),
+                Ok(()) => {
+                    self.wake.notify();
+                    return Ok(());
+                }
                 Err(TrySendError::Full(returned)) => {
                     request = returned;
-                    thread::sleep(TICK);
+                    state = self
+                        .changed
+                        .wait_timeout(state, remaining(self.deadline)?)
+                        .unwrap()
+                        .0;
                 }
                 Err(TrySendError::Disconnected(_)) => {
                     return Err(io::Error::other("custody broker lost"));
@@ -866,8 +959,11 @@ impl ScopedCustody {
 
     fn queue_pending(&mut self, event: CustodyEvent) -> io::Result<()> {
         if self.pending.len() >= EVENT_CAPACITY {
-            self.status.lock().unwrap().failed = true;
+            let mut state = self.status.lock().unwrap();
+            state.failed = true;
             self.batch_stop.store(true, Ordering::Release);
+            self.changed.notify_all();
+            self.wake.notify();
             return Err(io::Error::other("scope custody event queue overflow"));
         }
         self.pending.push_back(event);
@@ -904,6 +1000,7 @@ impl Drop for ScopedCustody {
     fn drop(&mut self) {
         self.signals.notifier.lock().unwrap().take();
         self.signals.lost.store(true, Ordering::Release);
+        self.wake.notify();
     }
 }
 
@@ -957,14 +1054,19 @@ fn serve(
     requests: Receiver<Request>,
     stop: &AtomicBool,
     status: &Mutex<BrokerStatus>,
+    wakeup: Wakeup,
+    changed: &Condvar,
 ) {
     let mut scopes = BTreeMap::<String, Entry>::new();
     let mut stop_sent = false;
     let result = (|| -> io::Result<()> {
         loop {
+            wakeup.clear()?;
             if stop.load(Ordering::Acquire) && !stop_sent {
                 custody.stop()?;
                 stop_sent = true;
+                let _guard = status.lock().unwrap();
+                changed.notify_all();
             }
             for (scope, entry) in &mut scopes {
                 let lost = entry.signals.lost.load(Ordering::Acquire);
@@ -983,7 +1085,14 @@ fn serve(
                     entry.phase = ScopePhase::Stopping;
                 }
             }
-            match requests.try_recv() {
+            let request = requests.try_recv();
+            let progressed = request.is_ok();
+            if progressed {
+                // Pair the dequeue with the sender's full-queue check before it parks.
+                let _guard = status.lock().unwrap();
+                changed.notify_all();
+            }
+            match request {
                 Ok(Request::Register {
                     scope,
                     deadline,
@@ -1068,11 +1177,12 @@ fn serve(
                 }
                 Err(TryRecvError::Empty) => {}
             }
-            let Some(event) = custody.poll_event(TICK)? else {
-                continue;
-            };
-            if dispatch_event(event, &mut scopes, status, stop) {
-                return Ok(());
+            if let Some(event) = custody.poll_event(Duration::ZERO)? {
+                if dispatch_event(event, &mut scopes, status, stop) {
+                    return Ok(());
+                }
+            } else if !progressed && (stop_sent || !stop.load(Ordering::Acquire)) {
+                wakeup.wait(Duration::MAX, [custody.descriptor()])?;
             }
         }
     })();
@@ -1082,6 +1192,7 @@ fn serve(
         state.uncertain = true;
     }
     state.finished = true;
+    changed.notify_all();
     drop(state);
     for entry in scopes.into_values() {
         close_scope_events(entry);

@@ -74,6 +74,41 @@ fn finish(controller: &mut Controller, success: bool) {
 }
 
 #[test]
+fn observed_owner_loss_cancels_a_buffered_sibling_launch() {
+    let directory = Directory::new();
+    let mut controller =
+        Controller::start(&directory.0, super::super::ports::Reservation::new(), 10000);
+    register(&mut controller, "healthy", 8000);
+    register(&mut controller, "short", 500);
+    let frozen = FrozenParent::new(
+        &mut controller.child,
+        Instant::now() + Duration::from_secs(2),
+    )
+    .unwrap();
+    let descriptor = File::open("/dev/null").unwrap();
+    Controller::send_packet(
+        &mut controller.stream,
+        json!({"kind":"spawn","scope":"healthy","id":"queued","spec":spec("exit 0")}),
+        &[descriptor.as_raw_fd(); 3],
+    );
+    drop(std::mem::replace(
+        &mut controller.stream,
+        UnixStream::pair().unwrap().0,
+    ));
+    std::thread::sleep(Duration::from_millis(550));
+    drop(frozen);
+    wait_until(|| controller.child.try_wait().unwrap().is_some());
+    let state: Value =
+        serde_json::from_slice(&fs::read(directory.0.join("custody.status.json")).unwrap())
+            .unwrap();
+    assert_eq!(state["status"], "released");
+    controller.released = true;
+    assert_eq!(state["scopes"][0]["failed"], false, "{state}");
+    assert_eq!(state["scopes"][1]["failed"], true, "{state}");
+    assert_eq!(state["groups"], json!([]), "{state}");
+}
+
+#[test]
 fn scoped_groups_reuse_names_and_keep_one_lease_across_completed_scopes() {
     let directory = Directory::new();
     let reservation = super::super::ports::Reservation::new();

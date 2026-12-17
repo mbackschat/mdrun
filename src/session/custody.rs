@@ -738,6 +738,43 @@ fn save_state(path: &Path, groups: &[Group], scopes: &[Scope], status: &str) -> 
     result
 }
 
+fn custody_wait(
+    session_remaining: Option<Duration>,
+    scopes: &[Scope],
+    groups: &[Group],
+) -> Duration {
+    // Signals can arrive between inspecting INTERRUPTED and entering poll.
+    let mut wait = Duration::from_millis(50);
+    if let Some(remaining) = session_remaining {
+        if INTERRUPTED.load(Ordering::Relaxed) {
+            return Duration::ZERO;
+        }
+        wait = wait.min(remaining);
+    }
+    for scope in scopes.iter().filter(|s| s.phase == ScopePhase::Running) {
+        wait = wait.min(
+            scope
+                .session_timeout
+                .saturating_sub(scope.started.elapsed()),
+        );
+    }
+    for group in groups
+        .iter()
+        .filter(|g| !g.done && g.uncertainty_reason.is_none())
+    {
+        // EOF can precede waitid readiness and the disappearance of descendants.
+        if group.control_closed {
+            wait = wait.min(Duration::from_millis(5));
+        }
+        if let Some(started) = group.stopping
+            && group.sweep != Sweep::Pending
+        {
+            wait = wait.min(group.cleanup_timeout.saturating_sub(started.elapsed()));
+        }
+    }
+    wait
+}
+
 pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
     install_handlers()?;
     let mut owner = bootstrap_control()?;
@@ -775,13 +812,13 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
     let started = Instant::now();
     save_state(private_config_path, &groups, &scopes, "ready")?;
     send_packet(&mut owner, &CustodyEvent::Ready, &[])?;
+    let session_timeout = Duration::from_millis(config.session_timeout_ms);
     loop {
-        let owner_readable = owner_alive && readable(&owner, Duration::from_millis(10))?;
+        let owner_readable = owner_alive && readable(&owner, Duration::ZERO)?;
         let request = owner_readable.then(|| receive_packet::<OwnerRequest>(&mut owner));
         // A queued request or a partial control read can outlive its admission budget.
         let expired = !stopping
-            && (INTERRUPTED.load(Ordering::Relaxed)
-                || started.elapsed() >= Duration::from_millis(config.session_timeout_ms));
+            && (INTERRUPTED.load(Ordering::Relaxed) || started.elapsed() >= session_timeout);
         if expired {
             admission_failed = true;
             emit(
@@ -815,7 +852,7 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                 );
             }
         }
-        if let Some(request) = request.filter(|_| !expired) {
+        if let Some(request) = request.filter(|_| owner_alive && !expired) {
             match request {
                 Ok(Some((
                     OwnerRequest::RegisterScope {
@@ -1354,7 +1391,8 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                 .map(|group| (group.done, group.uncertainty_reason.is_some(), group.sweep))
                 .collect::<Vec<_>>(),
         );
-        if last_state.as_ref() != Some(&state) {
+        let changed = last_state.as_ref() != Some(&state);
+        if changed {
             save_state(
                 private_config_path,
                 &groups,
@@ -1388,9 +1426,26 @@ pub fn run_custodian(private_config_path: &Path) -> io::Result<i32> {
                 },
             );
         }
-        if !owner_alive {
-            std::thread::sleep(Duration::from_millis(10));
+        // An event late in the scan may have unblocked a parent sweep or stopped an earlier group.
+        if changed || (!stopping && (!owner_alive || admission_failed)) {
+            continue;
         }
+        let wait = custody_wait(
+            (!stopping).then(|| session_timeout.saturating_sub(started.elapsed())),
+            &scopes,
+            &groups,
+        );
+        let anchors = groups
+            .iter()
+            .filter(|g| !g.done && !g.control_closed)
+            .map(|g| g.control.as_fd());
+        super::wakeup::wait_readable(
+            wait,
+            owner_alive
+                .then(|| owner.as_fd())
+                .into_iter()
+                .chain(anchors),
+        )?;
     }
 }
 
@@ -1580,6 +1635,25 @@ pub fn run_anchor() -> io::Result<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custody_wait_honors_the_earliest_live_budget() {
+        let mut scope = Scope {
+            id: "document".into(),
+            phase: ScopePhase::Running,
+            started: Instant::now(),
+            session_timeout: Duration::ZERO,
+            cleanup_timeout: Duration::from_secs(1),
+            failed: false,
+        };
+        let remaining = Duration::from_millis(2);
+        assert_eq!(
+            custody_wait(Some(remaining), std::slice::from_ref(&scope), &[]),
+            Duration::ZERO
+        );
+        scope.phase = ScopePhase::Stopping;
+        assert_eq!(custody_wait(Some(remaining), &[scope], &[]), remaining);
+    }
 
     #[test]
     fn anchor_uncertainty_preserves_the_observation_reason_on_the_wire() {

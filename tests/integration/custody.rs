@@ -511,11 +511,14 @@ impl Controller {
         controller
     }
     fn send(&mut self, message: Value, fds: &[i32]) {
+        Self::send_packet(&mut self.stream, message, fds);
+    }
+    fn send_packet(stream: &mut UnixStream, message: Value, fds: &[i32]) {
         let data = serde_json::to_vec(&json!({"message":message,"descriptors":fds.len()})).unwrap();
-        self.stream
+        stream
             .write_all(&(data.len() as u32).to_be_bytes())
             .unwrap();
-        self.stream.write_all(&data).unwrap();
+        stream.write_all(&data).unwrap();
         if fds.is_empty() {
             return;
         }
@@ -538,7 +541,7 @@ impl Controller {
             (*header).cmsg_type = libc::SCM_RIGHTS;
             (*header).cmsg_len = libc::CMSG_LEN(bytes as u32) as _;
             std::ptr::copy_nonoverlapping(fds.as_ptr(), libc::CMSG_DATA(header).cast(), fds.len());
-            assert_eq!(libc::sendmsg(self.stream.as_raw_fd(), &message, 0), 1);
+            assert_eq!(libc::sendmsg(stream.as_raw_fd(), &message, 0), 1);
         }
     }
     fn receive(&mut self) -> Value {
@@ -771,15 +774,11 @@ fn global_deadline_precedes_a_queued_registration() {
         Instant::now() + Duration::from_secs(2),
     )
     .unwrap();
-    let packet = serde_json::to_vec(&json!({
-        "message":{"kind":"register_scope","scope":"queued","session_timeout_ms":1000,"cleanup_timeout_ms":500},
-        "descriptors":0
-    })).unwrap();
-    controller
-        .stream
-        .write_all(&(packet.len() as u32).to_be_bytes())
-        .unwrap();
-    controller.stream.write_all(&packet).unwrap();
+    Controller::send_packet(
+        &mut controller.stream,
+        json!({"kind":"register_scope","scope":"queued","session_timeout_ms":1000,"cleanup_timeout_ms":500}),
+        &[],
+    );
     std::thread::sleep(Duration::from_millis(550));
     drop(frozen);
     assert_eq!(
