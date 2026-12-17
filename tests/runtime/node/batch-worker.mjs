@@ -40,7 +40,7 @@ const server = createServer(socket => {
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
     socket.on('error', () => {});
-    socket.end(JSON.stringify({ session_id: sessionId, ticks, stopping }) + '\n');
+    socket.end(`${sessionId} ${ticks} ${stopping}\n`);
 });
 await new Promise((resolve, reject) => {
     server.once('error', reject);

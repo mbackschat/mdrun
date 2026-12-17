@@ -2,7 +2,7 @@ use super::{Fixture, node};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::Read;
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::Command;
@@ -35,17 +35,53 @@ fn read_state(directory: &Path, name: &str) -> Value {
     }
 }
 
-fn listener_state(worker: &Value) -> Value {
-    let address = SocketAddr::from(([127, 0, 0, 1], worker["port"].as_u64().unwrap() as u16));
+struct Heartbeat {
+    ticks: u64,
+    stopping: bool,
+}
+
+fn heartbeat(input: impl Read, session: &str) -> Option<Heartbeat> {
+    let mut message = String::new();
+    input.take(129).read_to_string(&mut message).ok()?;
+    if message.len() > 128 {
+        return None;
+    }
+    let (id, rest) = message.strip_suffix('\n')?.split_once(' ')?;
+    let (ticks, stopping) = rest.split_once(' ')?;
+    if id != session {
+        return None;
+    }
+    Some(Heartbeat {
+        ticks: ticks.parse().ok()?,
+        stopping: stopping.parse().ok()?,
+    })
+}
+
+#[test]
+fn heartbeat_requires_one_bounded_reply_from_the_expected_worker() {
+    let valid = heartbeat(b"a 2 true\n".as_slice(), "a").unwrap();
+    assert!(valid.stopping && valid.ticks == 2);
+    for invalid in [
+        "b 2 true\n",
+        "a 2 yes\n",
+        "a 2 true",
+        "a x false\n",
+        "a 2 true\na 3 false\n",
+    ] {
+        assert!(heartbeat(invalid.as_bytes(), "a").is_none());
+    }
+    let long = format!("a {}1 true\n", "0".repeat(128));
+    assert!(heartbeat(long.as_bytes(), "a").is_none());
+}
+
+fn listener_state(worker: &Value) -> Heartbeat {
+    let port = u16::try_from(worker["port"].as_u64().unwrap()).unwrap();
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
     let stream = TcpStream::connect_timeout(&address, Duration::from_millis(500)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_millis(500)))
         .unwrap();
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).unwrap();
-    let state: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(state["session_id"], worker["session_id"]);
-    state
+    heartbeat(stream, worker["session_id"].as_str().unwrap()).expect("invalid worker heartbeat")
 }
 
 fn worker_count(directory: &Path) -> usize {
@@ -126,8 +162,8 @@ fn warm_slots_cover_worker_shutdown_and_cleanup_before_queued_admission() {
             let shutdown = read_state(&fixture.0, "a.shutdown.json");
             assert_eq!(shutdown["calls"], json!(["first", "second"]));
             assert_eq!(shutdown["session_id"], first["session_id"]);
-            let first_tick = listener_state(&first)["ticks"].as_u64().unwrap();
-            let healthy_tick = listener_state(&healthy)["ticks"].as_u64().unwrap();
+            let first_tick = listener_state(&first).ticks;
+            let healthy_tick = listener_state(&healthy).ticks;
             // Orderly SDK shutdown follows author completion, but bootstrap still owns this listener.
             let observation = Instant::now() + Duration::from_millis(250);
             while Instant::now() < observation {
@@ -143,16 +179,16 @@ fn warm_slots_cover_worker_shutdown_and_cleanup_before_queued_admission() {
             }
             let first_state = listener_state(&first);
             let healthy_state = listener_state(&healthy);
-            assert_eq!(first_state["stopping"], true);
-            assert_eq!(healthy_state["stopping"], false);
-            assert!(first_state["ticks"].as_u64().unwrap() > first_tick);
-            assert!(healthy_state["ticks"].as_u64().unwrap() > healthy_tick);
+            assert!(first_state.stopping);
+            assert!(!healthy_state.stopping);
+            assert!(first_state.ticks > first_tick);
+            assert!(healthy_state.ticks > healthy_tick);
             fixture.write("a.close-go", b"");
             let queued = read_state(&fixture.0, "c.second.json");
             assert_eq!(worker_count(&fixture.0), 3);
             assert_ne!(queued["session_id"], first["session_id"]);
             assert_ne!(queued["session_id"], healthy["session_id"]);
-            assert_eq!(listener_state(&healthy)["stopping"], false);
+            assert!(!listener_state(&healthy).stopping);
             assert!(!fixture.0.join("b.shutdown.json").exists());
             assert!(crate::ports::excluded(address));
             fixture.write("b.invoke-go", b"");

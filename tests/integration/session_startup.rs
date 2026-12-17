@@ -29,17 +29,35 @@ fn send(stream: &mut TcpStream, frame: Value) -> std::io::Result<()> {
     stream.write_all(&bytes)
 }
 
-fn receive(stream: &mut TcpStream) -> Option<Value> {
+fn expect_shutdown(mut control: impl Read) -> std::io::Result<()> {
+    const SHUTDOWN: &[u8] = br#"{"kind":"shutdown"}"#;
     let mut prefix = [0; 4];
-    if stream.read(&mut prefix[..1]).unwrap() == 0 {
-        return None;
+    control.read_exact(&mut prefix)?;
+    if u32::from_be_bytes(prefix) as usize != SHUTDOWN.len() {
+        return Err(std::io::Error::other("unexpected shutdown length"));
     }
-    stream.read_exact(&mut prefix[1..]).unwrap();
-    let size = u32::from_be_bytes(prefix) as usize;
-    assert!((1..=1048576).contains(&size));
-    let mut bytes = vec![0; size];
-    stream.read_exact(&mut bytes).unwrap();
-    Some(serde_json::from_slice(&bytes).unwrap())
+    let mut body = [0; SHUTDOWN.len()];
+    control.read_exact(&mut body)?;
+    if body != SHUTDOWN {
+        return Err(std::io::Error::other("unexpected control frame"));
+    }
+    Ok(())
+}
+
+#[test]
+fn startup_control_accepts_only_the_expected_terminal_frame() {
+    for frame in [
+        br#"{"kind":"shutdown"}"#.as_slice(),
+        br#"{"kind":"unexpected"}"#,
+        br#"{"kind":"SHUTDOWN"}"#,
+    ] {
+        let bytes = [&(frame.len() as u32).to_be_bytes()[..], frame].concat();
+        assert_eq!(
+            expect_shutdown(bytes.as_slice()).is_ok(),
+            frame == br#"{"kind":"shutdown"}"#
+        );
+    }
+    assert!(expect_shutdown(u32::MAX.to_be_bytes().as_slice()).is_err());
 }
 
 #[test]
@@ -111,11 +129,10 @@ fn peer() {
     if send(&mut data, ready).is_err() {
         return;
     }
-    let terminal = receive(&mut control);
     if mode == "valid" {
-        assert_eq!(terminal, Some(json!({"kind":"shutdown"})));
+        expect_shutdown(control).unwrap();
     } else {
-        assert!(terminal.is_none());
+        assert_eq!(control.read(&mut [0]).unwrap(), 0);
     }
 }
 

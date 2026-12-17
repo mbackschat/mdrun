@@ -71,7 +71,7 @@ fn trace_identifies_delayed_refused_and_interrupted_calls_without_payloads() {
     assert_eq!(after["author_status"]["exit_code"], 0);
     assert_eq!(after["cleanup"]["outcome"], "clean");
     let raw = fs::read_to_string(fixture.0.join("calls.jsonl")).unwrap();
-    for secret in [
+    for forbidden in [
         "secret-argument",
         "secret-path",
         "private-env-value",
@@ -79,7 +79,10 @@ fn trace_identifies_delayed_refused_and_interrupted_calls_without_payloads() {
         "cold refusal",
         "private callback detail",
     ] {
-        assert!(!raw.contains(secret), "{secret}");
+        assert!(
+            !raw.contains(forbidden),
+            "trace exposed a request or result"
+        );
     }
     let events: Vec<Value> = raw
         .lines()
