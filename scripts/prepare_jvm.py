@@ -53,7 +53,14 @@ def validate_dependency(sdk_root, now):
     published = date.fromisoformat(dependency["published"])
     # The tagged release notes give a date, not a time; age from its latest possible instant.
     latest_publication = datetime.combine(published + timedelta(days=1), time.min, timezone.utc)
-    if now - latest_publication < timedelta(days=14):
+    # Only the reviewed Maven bytes for GHSA-qfgh-52x5-cx93 qualify before the age gate.
+    reviewed_fix = (
+        version == "2.23.1" and published == date(2026, 12, 13)
+        and now.date() >= date(2026, 12, 17)
+        and dependency["sha256"] == "1c12e69c46a89eef0d503b7e34bf9c9571e7e1d1b01e700b64bfea6f09c9b0c2"
+        and dependency.get("security_advisory") == "https://github.com/FasterXML/jackson-core/security/advisories/GHSA-qfgh-52x5-cx93"
+    )
+    if now - latest_publication < timedelta(days=14) and not reviewed_fix:
         raise ValueError(f"jackson-core@{version}: release has not aged 14 days")
     pom = ET.parse(sdk_root / "pom.xml").getroot()
     entries = pom.findall("m:dependencies/m:dependency", MAVEN_NS)

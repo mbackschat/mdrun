@@ -57,6 +57,7 @@ class PrepareJvmTests(unittest.TestCase):
         self.pom = self.sdk / "pom.xml"
         self.pom.write_bytes((ROOT / "sdk/jvm/pom.xml").read_bytes())
         self.lock = json.loads((ROOT / "sdk/jvm/dependencies.lock.json").read_text())
+        self.lock["dependencies"][0]["published"] = "2026-10-17"
         self.jar = self.root / "dependency.jar"
         with zipfile.ZipFile(self.jar, "w") as archive:
             for name in self.lock["dependencies"][0]["bundled_notices"]:
@@ -100,15 +101,29 @@ class PrepareJvmTests(unittest.TestCase):
         run.assert_not_called()
         preparation.validate_dependency(self.sdk, datetime(2026, 11, 1, tzinfo=timezone.utc))
 
+    def test_early_security_adoption_is_bound_to_the_reviewed_jar_and_advisory(self):
+        reviewed = datetime(2026, 12, 17, tzinfo=timezone.utc)
+        self.lock = json.loads((ROOT / "sdk/jvm/dependencies.lock.json").read_text())
+        self.write_lock()
+        preparation.validate_dependency(self.sdk, reviewed)
+        original = self.lock["dependencies"][0]
+        for change in ({"sha256": "0"*64}, {"security_advisory": ""}, {"published": "2026-12-14"}):
+            with self.subTest(change=change):
+                self.lock["dependencies"][0] = original | change
+                self.write_lock()
+                with self.assertRaisesRegex(ValueError, "14 days"):
+                    preparation.validate_dependency(self.sdk, reviewed)
+
     def test_pom_lock_version_mismatch_is_rejected_before_java_process(self):
-        self.pom.write_text(self.pom.read_text().replace("<version>2.22.4</version>", "<version>2.22.3</version>"))
+        version = self.lock["dependencies"][0]["version"]
+        self.pom.write_text(self.pom.read_text().replace(f"<version>{version}</version>", "<version>0.0.0</version>"))
         with mock.patch.object(subprocess, "run") as run:
             with self.assertRaisesRegex(ValueError, "pom.xml"):
                 self.prepare()
         run.assert_not_called()
 
     def test_prerelease_and_noncanonical_download_are_rejected(self):
-        for change in ({"version": "2.22.4-rc1"}, {"artifact_url": "https://example.invalid/core.jar"}):
+        for change in ({"version": self.lock["dependencies"][0]["version"] + "-rc1"}, {"artifact_url": "https://example.invalid/core.jar"}):
             with self.subTest(change=change):
                 original = self.lock["dependencies"][0].copy()
                 self.lock["dependencies"][0].update(change)

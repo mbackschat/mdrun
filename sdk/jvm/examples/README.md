@@ -41,6 +41,6 @@ From the repository root, supply your Java 21 JDK through `JAVA_HOME` and the [v
 
 ```sh
 MDRUN_JAVA_HOME="$JAVA_HOME" \
-MDRUN_JACKSON_CORE=/prepared/jackson-core-2.22.4.jar \
+MDRUN_JACKSON_CORE=/prepared/jackson-core-2.23.1.jar \
 python3 tests/runtime/jvm/output_bridge.py
 ```

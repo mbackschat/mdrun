@@ -161,6 +161,7 @@ class SdkArchiveTests(unittest.TestCase):
             for name in dependency["bundled_notices"]:
                 result.writestr(name, "synthetic dependency notice\n")
         dependency["sha256"] = hashlib.sha256(jackson.read_bytes()).hexdigest()
+        dependency["published"] = "2026-10-17"
         (self.root / "sdk/jvm/dependencies.lock.json").write_text(json.dumps(lock))
         jar = prepared / "mdrun-sdk.jar"
         with zipfile.ZipFile(jar, "w") as result:
@@ -180,12 +181,13 @@ class SdkArchiveTests(unittest.TestCase):
         prepared = self.prepared_jvm()
         archive = self.archive("jvm", jvm_prepared=prepared)
         contents = consumer.validate_archive(archive.read_bytes(), "jvm", self.version)
-        expected = {"README.md", "LICENSE", "VERSION", "manifest.json", "mdrun-sdk.jar", "jackson-core-2.22.4.jar",
-                    "pom.xml", "dependencies.lock.json", "build-manifest.json"}
         lock = json.loads((self.root / "sdk/jvm/dependencies.lock.json").read_text())
+        jackson = f"jackson-core-{lock['dependencies'][0]['version']}.jar"
+        expected = {"README.md", "LICENSE", "VERSION", "manifest.json", "mdrun-sdk.jar", jackson,
+                    "pom.xml", "dependencies.lock.json", "build-manifest.json"}
         expected |= {"licenses/jackson-core/" + Path(name).name for name in lock["dependencies"][0]["bundled_notices"]}
         self.assertEqual(set(contents), expected)
-        for name in ("mdrun-sdk.jar", "jackson-core-2.22.4.jar", "build-manifest.json"):
+        for name in ("mdrun-sdk.jar", jackson, "build-manifest.json"):
             self.assertEqual(contents[name], (prepared / name).read_bytes())
         self.assertEqual(contents["pom.xml"], (self.root / "sdk/jvm/pom.xml").read_bytes())
 

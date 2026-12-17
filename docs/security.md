@@ -16,6 +16,8 @@ The guard checks every registry version in [Cargo.lock](../Cargo.lock) against c
 
 [Dependabot](../.github/dependabot.yml) checks Cargo, GitHub Actions and the JVM SDK's Maven manifest weekly. Cargo proposals cover direct and transitive dependencies. The [default GitHub cooldown](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown) controls Cargo version proposals and excludes security updates. The repository guard controls adoption. Maven retains its separate 14-day cooldown and [SDK lock](../sdk/jvm/dependencies.lock.json) checks.
 
+The JVM preparation helper enforces 14 full days after the publication date. The [reviewed Jackson security fix](dependencies.md#interpret-the-verification-evidence) has a narrow exception for its exact Maven artifact. Review and remove that exception and its test at the next Jackson upgrade.
+
 ### Review a fix before the feature waiting period ends
 
 1. Check the upstream changes since the locked version. A patch number or a pull request label alone cannot establish what changed. Treat a release that introduces features as a feature release unless it carries a verified security fix. Unclassified releases wait until reviewed or 14 days old.

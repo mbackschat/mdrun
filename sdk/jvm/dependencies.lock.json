@@ -5,14 +5,14 @@
     {
       "group_id": "com.fasterxml.jackson.core",
       "artifact_id": "jackson-core",
-      "version": "2.22.4",
-      "published": "2026-10-17",
-      "release_notes_url": "https://raw.githubusercontent.com/FasterXML/jackson-core/jackson-core-2.22.4/release-notes/VERSION-2.x",
-      "artifact_url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.22.4/jackson-core-2.22.4.jar",
-      "checksum_url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.22.4/jackson-core-2.22.4.jar.sha256",
-      "sha256": "2d30c375cddea9657a1e1ef97547a2694b663b355facb4de53a097782b312d1a",
+      "version": "2.23.1",
+      "published": "2026-12-13",
+      "release_notes_url": "https://raw.githubusercontent.com/FasterXML/jackson-core/jackson-core-2.23.1/release-notes/VERSION-2.x",
+      "artifact_url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1.jar",
+      "checksum_url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1.jar.sha256",
+      "sha256": "1c12e69c46a89eef0d503b7e34bf9c9571e7e1d1b01e700b64bfea6f09c9b0c2",
       "canonical_artifact_verified": true,
-      "hash_provenance": "On 2026-11-16, macOS and Linux qualification independently downloaded the canonical Maven Central HTTPS artifact and matched this SHA-256 before compilation. This is repository-source verification, not a publisher PGP signature claim.",
+      "hash_provenance": "On 2026-12-17 the canonical Maven Central HTTPS artifact matched its published SHA-256. This verifies repository bytes without claiming a publisher signature.",
       "license": "Apache-2.0",
       "runtime_dependencies": [],
       "bundled_notices": [
@@ -21,7 +21,8 @@
         "META-INF/FastDoubleParser-LICENSE",
         "META-INF/FastDoubleParser-ThirdParty-LICENSE",
         "META-INF/Schubfach-LICENSE"
-      ]
+      ],
+      "security_advisory": "https://github.com/FasterXML/jackson-core/security/advisories/GHSA-qfgh-52x5-cx93"
     }
   ]
 }

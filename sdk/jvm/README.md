@@ -130,13 +130,13 @@ Run the [preparation helper](../../scripts/prepare_jvm.py) from the repository r
 ```sh
 python3 scripts/prepare_jvm.py \
   --java-home "$JAVA_HOME" \
-  --jackson-core /prepared/jackson-core-2.22.4.jar \
+  --jackson-core /prepared/jackson-core-2.23.1.jar \
   --output /prepared/mdrun-jvm
 ```
 
-The helper uses `javac --release 21 -proc:none` and the JDK's `jar` tool; Maven is not needed. It compiles only the SDK package under `src/main/java`, excluding qualification fixtures, and packages classes with fixed archive timestamps, the project license and the SDK POM. It writes `mdrun-sdk.jar`, an unchanged `jackson-core-2.22.4.jar` and `build-manifest.json`; the manifest records relative classpath paths and SHA-256 identities. Keep both jars on the worker's classpath. Preparation does not package an application adapter, construct its host binding or publish a release or Maven artifact.
+The helper uses `javac --release 21 -proc:none` and the JDK's `jar` tool; Maven is not needed. It compiles only the SDK package under `src/main/java`, excluding qualification fixtures, and packages classes with fixed archive timestamps, the project license and the SDK POM. It writes `mdrun-sdk.jar`, an unchanged `jackson-core-2.23.1.jar` and `build-manifest.json`; the manifest records relative classpath paths and SHA-256 identities. Keep both jars on the worker's classpath. Preparation does not package an application adapter, construct its host binding or publish a release or Maven artifact.
 
-The [POM](pom.xml) exposes the exact Jackson dependency to standard consumers and security scanners. The [dependency lock](dependencies.lock.json) records Jackson core `2.22.4`, its 2026-10-17 release date, source URLs, Apache license, bundled notices and reviewed artifact hash. The helper checks POM agreement, a conservative 14 full days after the publication date, the exact jar hash and all five bundled notices before executing any Java tool. Jackson core has no external runtime dependencies in this reviewed configuration; databind and annotations are not added.
+The [POM](pom.xml) exposes the exact Jackson dependency to standard consumers and security scanners. The [dependency lock](dependencies.lock.json) records Jackson core `2.23.1`, its 2026-12-13 release date, source URLs, Apache license, bundled notices and reviewed artifact hash. The helper checks POM agreement, the [14-day policy and reviewed security fix](../../docs/dependencies.md#interpret-the-verification-evidence), the exact jar hash and all five bundled notices before executing any Java tool. Jackson core has no external runtime dependencies in this reviewed configuration; databind and annotations are not added.
 
 Use `--download` instead of `--jackson-core` during preparation to request the exact locked Maven Central URL. Downloads reject redirects and must match the locked hash before compilation. The [dependency evidence](../../docs/dependencies.md#jvm-sdk-development-dependency) records canonical-source verification and its historical qualification limits; SDK distribution and application qualification remain separate gates.
 

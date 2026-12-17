@@ -15,11 +15,11 @@ Runtime SDK/application dependencies are qualified separately from the native ho
 | serde_json | 1.0.157, 2026-12-07 | Correct JSON inventory encoding, including escaped text; avoids a custom JSON serializer |
 | similar | 3.2.1, 2026-10-24 | Myers line comparison and context grouping for `sync --check` without invoking an external diff tool. Default features are disabled and the crate adds no transitive dependencies |
 | time | 0.3.55, 2026-08-01 | UTC timestamp/date construction and RFC3339 output without an external date executable |
-| uuid | 1.29.0, 2026-10-23 | Random v4 document identities and copied-image names |
-| ureq | 3.5.0, 2026-10-21 | Native HTTP/TLS delivery; rustls enabled, unrelated compression/cookie/JSON features excluded |
+| uuid | 1.29.3, 2026-11-17 | Random v4 document identities and copied-image names |
+| ureq | 3.5.2, 2026-11-12 | Native HTTP/TLS delivery; rustls enabled, unrelated compression/cookie/JSON features excluded |
 | url | 2.5.8, 2026-01-05 | Correct relative redirect resolution for replayable POST bodies; ureq's default 307/308 handling differs from the required behavior |
 
-Publication dates were checked against crates.io on 2026-12-13. The manifest pins these choices and [Cargo.lock](../Cargo.lock) pins transitives. The complete resolved graph, including development and target-specific dependencies, is subject to the [dependency policy](security.md#dependency-quarantine) before compilation.
+Publication dates were checked against crates.io on 2026-12-17. The manifest pins these choices and [Cargo.lock](../Cargo.lock) pins transitives. The complete resolved graph, including development and target-specific dependencies, is subject to the [dependency policy](security.md#dependency-quarantine) before compilation.
 
 ### Adoption evidence
 
@@ -47,16 +47,16 @@ Both packages were checked against the live registry on 2026-11-16 before compil
 
 ## JVM SDK development dependency
 
-The developing [JVM SDK](../sdk/jvm/README.md) uses Jackson core `2.22.4` for streaming JSON parsing/generation, avoiding a handwritten parser and unnecessary databind/annotations dependencies. This dependency runs in the separately launched Java 21 worker. The Rust host remains standalone and starts without Java or Jackson. This is development adoption, not an SDK release or Maven publication.
+The [JVM SDK](../sdk/jvm/README.md) uses Jackson core `2.23.1` for streaming JSON parsing/generation, avoiding a handwritten parser and unnecessary databind/annotations dependencies. This dependency runs in the separately launched Java 21 worker. The Rust host remains standalone and starts without Java or Jackson.
 
 ### Prepare the locked dependency
 
-The [POM](../sdk/jvm/pom.xml) exposes the exact runtime dependency. The [JVM dependency lock](../sdk/jvm/dependencies.lock.json) records its version, publication date, source URLs, hash, notices and absence of external runtime dependencies. Its recorded publication date is 2026-10-17.
+The [POM](../sdk/jvm/pom.xml) exposes the exact runtime dependency. The [JVM dependency lock](../sdk/jvm/dependencies.lock.json) records its version, publication date, source URLs, hash, notices and absence of external runtime dependencies.
 
-Before invoking Java 21 tools, the [preparation helper](../scripts/prepare_jvm.py) checks POM agreement, a conservative 14 full days after publication, the locked jar hash and all five bundled notices. Prepared SDK and dependency jars remain separate, with relative classpath paths and hashes in the build manifest. Preparation preserves the dependency jar unchanged, including its Apache and bundled third-party notices. Follow the [JVM SDK guide](../sdk/jvm/README.md) to prepare it for an application.
+Before invoking Java 21 tools, the [preparation helper](../scripts/prepare_jvm.py) checks POM agreement, the [age policy](security.md#dependency-quarantine), the locked jar hash and all five bundled notices. Prepared SDK and dependency jars remain separate, with relative classpath paths and hashes in the build manifest. Preparation preserves the dependency jar unchanged, including its Apache and bundled third-party notices. Follow the [JVM SDK guide](../sdk/jvm/README.md) to prepare it for an application.
 
 ### Interpret the verification evidence
 
-Historical macOS/Linux qualification independently downloaded the locked artifact from canonical Maven Central HTTPS and matched its SHA-256 before compilation. The lock records `canonical_artifact_verified: true`; this establishes repository-source verification without claiming a publisher PGP signature. The [history-cleanup qualification note](PLAN.md#qualification-after-history-cleanup) distinguishes that retained narrative from fresh hosted checks.
+The [Jackson advisory](https://github.com/FasterXML/jackson-core/security/advisories/GHSA-qfgh-52x5-cx93) covers both 2.22.4 and 2.23.0. The [worker](../sdk/jvm/src/main/java/io/github/mbackschat/mdrun/sdk/Worker.java) decodes UTF-8 before parsing text. The reported byte-input path was not identified in this SDK. The 2.23.1 fix also protects applications using the library directly.
 
-The dated upstream advisory review found no listed affected range including `2.22.4`; this is not assurance against unknown issues. The preceding `2.22.3` release fixes [error-token growth](https://github.com/FasterXML/jackson-core/security/advisories/GHSA-7hhh-6rmp-j9qf) and [number-regex denial of service](https://github.com/FasterXML/jackson-core/security/advisories/GHSA-p6pp-m3f8-5c89). SDK framing independently enforces its byte limit, decodes UTF-8 strictly before parsing and checks canonical bounded Base64. These guarantees do not rely on parser convenience methods.
+On 2026-12-17 the [Maven Central jar](https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1.jar) matched its published SHA-256 and contained all five required notices. The [preparation guard](../scripts/prepare_jvm.py) ties early adoption to that exact version, date, digest and advisory. The ordinary age gate applies from 2026-12-28 UTC. The [preparation tests](../tests/tooling/test_prepare_jvm.py) reject altered review evidence during the waiting period.
