@@ -169,6 +169,14 @@ fn offline_guides_match_the_maintained_sources_without_creating_files() {
             Some("documents"),
             documents,
             &[
+                ("../examples/README.md", "docs/examples/README.md"),
+                ("../examples/badges.md", "docs/examples/badges.md"),
+                ("../examples/reminders.md", "docs/examples/reminders.md"),
+                (
+                    "../examples/investigation.md",
+                    "docs/examples/investigation.md",
+                ),
+                ("../examples/orders/api.md", "docs/examples/orders/api.md"),
                 ("../examples/warm-python.md", "docs/examples/warm-python.md"),
                 ("sessions.md", "docs/guides/sessions.md"),
             ],
@@ -265,8 +273,20 @@ fn guide_sections_list_maintained_headings_and_return_fenced_source() {
         let full = fixture.run(&["guide", topic]);
         assert!(full.status.success(), "{:?}", full.stderr);
         let full = String::from_utf8(full.stdout).unwrap();
-        let titles: Vec<_> = if topic == "sync" {
-            // The named-region example also contains fenced level-two headings.
+        // The walkthrough and named-region examples contain fenced level-two headings.
+        let titles: Vec<_> = if topic == "documents" {
+            vec![
+                "First recording",
+                "Write the Markdown yourself",
+                "Showcase CLI options",
+                "Examples by task",
+                "Write longer commands",
+                "Check changes without overwriting evidence",
+                "Correct an entry or add an image",
+                "Find, inspect and recreate",
+                "Paths and automation",
+            ]
+        } else if topic == "sync" {
             vec![
                 "Publish a first example",
                 "Catch an outdated explanation",
@@ -445,11 +465,62 @@ fn verify_help_separates_binding_options_from_ordinary_replay() {
     }
 }
 
+fn run_authoring_recipe(fixture: &Fixture, recipe: &str) -> Output {
+    fs::create_dir(fixture.0.join("bin")).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("bin/mdrun")).unwrap();
+    Command::new("/bin/sh")
+        .args(["-eu", "-c", recipe])
+        .current_dir(&fixture.0)
+        .env_clear()
+        .env(
+            "PATH",
+            format!("{}:/usr/bin:/bin", fixture.0.join("bin").display()),
+        )
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn showcase_guide_records_explained_option_comparisons_under_headings() {
+    let fixture = Fixture::new();
+    for args in [&["--help"][..], &["init", "--help"], &["note", "--help"]] {
+        let help = String::from_utf8(run(args).stdout).unwrap();
+        assert!(
+            help.contains("mdrun guide documents --section showcase-cli-options"),
+            "{args:?}"
+        );
+    }
+    let section = fixture.run(&["guide", "documents", "--section", "showcase-cli-options"]);
+    assert!(section.status.success());
+    let text = String::from_utf8(section.stdout).unwrap();
+    let recipe = fenced_fragment(&text, "```sh");
+    let output = run_authoring_recipe(&fixture, recipe);
+    assert!(output.status.success(), "{:?}", output.stderr);
+    assert_eq!(output.stdout, b"20\n3\n3\n3\n3\n20\n3\n20\n");
+    let recorded = fs::read_to_string(fixture.0.join("walkthrough.md")).unwrap();
+    let body = recorded.splitn(3, "\n\n").nth(2).unwrap();
+    assert_eq!(
+        body,
+        format!("{}\n", fenced_fragment(&text, "````markdown"))
+    );
+    assert_eq!(body.matches("## ").count(), 3);
+    assert!(fixture.run(&["verify", "walkthrough.md"]).status.success());
+}
+
+#[test]
+fn root_help_points_to_worked_examples_by_task() {
+    let help = String::from_utf8(run(&["--help"]).stdout).unwrap();
+    assert!(help.contains("mdrun guide documents --section examples-by-task"));
+    let examples = run(&["guide", "documents", "--section", "examples-by-task"]);
+    assert!(examples.status.success());
+    let examples = String::from_utf8(examples.stdout).unwrap();
+    assert!(examples.contains("mdrun guide documents --section showcase-cli-options"));
+    assert!(examples.contains("docs/examples/README.md"));
+}
+
 #[test]
 fn root_help_recipe_records_output_and_exposes_a_changed_command() {
     let fixture = Fixture::new();
-    fs::create_dir(fixture.0.join("bin")).unwrap();
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mdrun"), fixture.0.join("bin/mdrun")).unwrap();
     let help = String::from_utf8(run(&["--help"]).stdout).unwrap();
     let lines: Vec<_> = help
         .lines()
@@ -463,16 +534,7 @@ fn root_help_recipe_records_output_and_exposes_a_changed_command() {
     );
     let recipe = lines.join("\n");
     assert!(include_str!("../../docs/guides/documents.md").contains(&recipe));
-    let output = Command::new("/bin/sh")
-        .args(["-eu", "-c", &recipe])
-        .current_dir(&fixture.0)
-        .env_clear()
-        .env(
-            "PATH",
-            format!("{}:/usr/bin:/bin", fixture.0.join("bin").display()),
-        )
-        .output()
-        .unwrap();
+    let output = run_authoring_recipe(&fixture, &recipe);
     assert!(
         output.status.success(),
         "{}",
@@ -509,6 +571,10 @@ fn readme_fragment(after: &str, fence: &str) -> &'static str {
     let (_, section) = README
         .split_once(after)
         .unwrap_or_else(|| panic!("missing README marker {after:?}"));
+    fenced_fragment(section, fence)
+}
+
+fn fenced_fragment<'a>(section: &'a str, fence: &str) -> &'a str {
     let marker = fence.trim_end_matches(char::is_alphabetic);
     section
         .split_once(&format!("{fence}\n"))

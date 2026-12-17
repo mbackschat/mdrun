@@ -7,6 +7,8 @@ When repeated commands spend time starting the same application, a managed sessi
 | Command | Use it for |
 | --- | --- |
 | `mdrun guide documents` | Record a walkthrough, inspect its commands and check its results after a change |
+| `mdrun guide documents --section showcase-cli-options` | Compare options on the same input and explain the results under task headings |
+| `mdrun guide documents --section examples-by-task` | Choose a worked example and see which practices to borrow |
 | `mdrun guide sync` | Publish an excerpt, require it in CI and recover from local edits |
 | `mdrun guide sessions` | Reuse a prepared JVM, Node or Python application and check execution and cleanup |
 | `mdrun guide reference` | Look up exit statuses, input/output, paths, files, environment and remote delivery |

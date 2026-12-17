@@ -19,6 +19,7 @@ Pick a question and open the recording to see the commands and their actual resu
 
 | Task | Start here |
 | --- | --- |
+| Teach CLI options through one example | [Compare text order, numeric order and unique scores](../guides/documents.md#showcase-cli-options) |
 | Find and inspect a command without installing its tools | [Search a notebook with mdrun alone](../../README.md#inspect-a-notebook-with-mdrun) |
 | Check a published Showboat guide unchanged | [Replay the LOCmetry comparison](../guides/showboat-migration.md) |
 | Keep a README current without replaying the entire page | [Publish the filename example](../guides/sync.md) |

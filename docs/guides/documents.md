@@ -43,6 +43,104 @@ The `sh` label selects the shell that executes the code. Titles and explanations
 
 You can keep this format when reusing an application in a warm session. A shell block calls the application's chosen command name, and `verify --binding` supplies the prepared application behind it. See the [paired warm-session example](../examples/warm-python.md#authoring-calls-and-the-resulting-markdown), then the [session guide](sessions.md) to integrate your own application.
 
+## Showcase CLI options
+
+When someone asks you to showcase a CLI, give them a Markdown file they can read and rerun. Start with one task and a small input that makes the options matter. State what the tool does, what to install, where to run it and who supplies the input.
+
+1. **Show the default first.** Give each step a heading that tells readers what they can do or what question it answers.
+2. **Change one thing at a time.** Explain when to use the option and what you expect it to change. Run the command on the same input and capture the actual result.
+3. **Interpret the result.** Point to the value, line or field that proves the difference. If the command writes something, use a disposable example and read it back. Make replay start from the same state.
+4. **Check the claim and the recording.** Compare results with your expectations, then run `mdrun verify` on the finished file. Give the reader the file path, replay command and verification result.
+
+For example, how do you sort scores and list each value once? The shell's `printf` supplies the input. The system `sort` command compares text by default. Using 20 and 3 exposes the difference between text and numeric order. A repeated 3 makes duplicate removal visible.
+
+In an empty directory, run these commands to create `walkthrough.md`. Use `note` before and after `exec` to frame each result.
+
+```sh
+mdrun init walkthrough.md 'Sort scores and list unique values'
+mdrun note walkthrough.md 'In a shell, printf supplies three scores, one per line. Two scores are tied. LC_ALL=C keeps the sort order independent of local language settings.'
+mdrun note walkthrough.md '## Check the default order'
+mdrun exec walkthrough.md sh 'printf "%s\n" 20 3 3 | LC_ALL=C sort'
+mdrun note walkthrough.md 'The default text comparison puts 20 first because 2 comes before 3.'
+mdrun note walkthrough.md '## Sort by value with -n'
+mdrun note walkthrough.md 'Use -n to compare the scores as numbers.'
+mdrun exec walkthrough.md sh 'printf "%s\n" 20 3 3 | LC_ALL=C sort -n'
+mdrun note walkthrough.md 'Both copies of 3 now come before 20. Sorting keeps the tie.'
+mdrun note walkthrough.md '## List each score once with -u'
+mdrun note walkthrough.md 'Keep numeric order and add -u to remove duplicates.'
+mdrun exec walkthrough.md sh 'printf "%s\n" 20 3 3 | LC_ALL=C sort -n -u'
+mdrun note walkthrough.md 'Only one 3 remains. The order is still numeric.'
+mdrun verify walkthrough.md
+```
+
+Here is the recorded Markdown after the title and metadata. You can also write it directly. The recording commands save you from copying the output.
+
+````markdown
+In a shell, printf supplies three scores, one per line. Two scores are tied. LC_ALL=C keeps the sort order independent of local language settings.
+
+## Check the default order
+
+```sh
+printf "%s\n" 20 3 3 | LC_ALL=C sort
+```
+
+```output
+20
+3
+3
+```
+
+The default text comparison puts 20 first because 2 comes before 3.
+
+## Sort by value with -n
+
+Use -n to compare the scores as numbers.
+
+```sh
+printf "%s\n" 20 3 3 | LC_ALL=C sort -n
+```
+
+```output
+3
+3
+20
+```
+
+Both copies of 3 now come before 20. Sorting keeps the tie.
+
+## List each score once with -u
+
+Keep numeric order and add -u to remove duplicates.
+
+```sh
+printf "%s\n" 20 3 3 | LC_ALL=C sort -n -u
+```
+
+```output
+3
+20
+```
+
+Only one 3 remains. The order is still numeric.
+````
+
+The final `mdrun verify walkthrough.md` exits 0 silently on a match. To find a pattern for a different task, run `mdrun guide documents --section examples-by-task`.
+
+## Examples by task
+
+Use these examples as models for your own walkthrough. The CLI options example is available offline. The other links open recordings and tutorials for this release.
+
+| Task | Example | Practice to borrow |
+| --- | --- | --- |
+| Explain CLI options | `mdrun guide documents --section showcase-cli-options` | Keep the input fixed. Use headings for the decisions a reader faces and explain each change in the output. |
+| Demonstrate a data export | [Badge printer](../examples/badges.md) | Show that a sensitive field exists in the fictional input before demonstrating its omission. |
+| Answer a recurring question | [Payment notebook](../examples/reminders.md) | Give each question a heading and explain how the input rows account for the answer. |
+| Reproduce a bug | [Missing reminder](../examples/investigation.md) | Choose a second check that exposes a bug the correct total hides. |
+| Check an API | [Order lookup](../examples/orders/api.md) | Compare a known order with a missing one. Print the HTTP status so replay checks it. |
+| Reuse application startup | [Warm Python walkthrough](../examples/warm-python.md) | Run changing inputs through the same worker and check the report for actual reuse. |
+
+The [example gallery](../examples/README.md) lists prerequisites and replay commands. Inspect a recording before running it. Tutorials can contain independent recipes that need separate setup.
+
 ## Write longer commands
 
 For a paragraph or multiline command, omit the final text/code argument and supply it on standard input. In this example, the pipeline supplies note text and the here-document supplies shell code to record:

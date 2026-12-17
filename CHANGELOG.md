@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Showcase CLI options](docs/guides/documents.md#showcase-cli-options) with an offline recording and its resulting Markdown. Find [examples by task](docs/guides/documents.md#examples-by-task) from `mdrun --help`.
 - Discover [warm execution](docs/guides/sessions.md#warm-execution) in `mdrun --help`. Run `mdrun guide sessions --section warm-execution` for Python, JVM and Node.js SDK links, recording and replay commands, and how to confirm worker reuse.
 
 ## 0.4.1 — 2026-12-13

@@ -10,6 +10,13 @@ The diff shows 'sales' changing to 'sales.csv'. verify exits 1.
 
 Replay can change files. Inspect unfamiliar commands with list and preview.
 
+Showcasing CLI options? Deliver a verified walkthrough.md.
+Use init for the title and note for ## task headings. Explain the input.
+Use exec to compare the default with each option on that input. After each
+result, explain what changed and why it matters. Run verify on the file.
+  mdrun guide documents --section showcase-cli-options
+  mdrun guide documents --section examples-by-task
+
 Learn more:
   mdrun COMMAND --help            Syntax and examples
   mdrun guide TOPIC --sections    List sections of an offline guide
@@ -19,12 +26,16 @@ pub const INIT: &str = "Example:
   mdrun init demo.md 'Extract a filename from a path'
 
 Adds a title, UTC timestamp and unique ID. Refuses existing files.
-Add prose with note and record commands with exec.";
+Add headings and explanations with note. Record commands with exec.
+For a worked example, see mdrun guide documents --section showcase-cli-options";
 
 pub const NOTE: &str = "Examples:
+  mdrun note demo.md '## Extract a filename'
   mdrun note demo.md 'Remove the directory and file extension.'
   printf '%s\\n' 'Keep the original file.' | mdrun note demo.md
 
+Explain the input and option before exec. Interpret the output afterward.
+See mdrun guide documents --section showcase-cli-options
 Use mdrun pop demo.md to undo the last entry.";
 
 pub const EXEC: &str = "Examples:
@@ -111,6 +122,7 @@ Pass block to preview. Edits can change block numbers.
 See mdrun guide documents --section find-inspect-and-recreate for fields.";
 
 pub const GUIDE: &str = "Examples:
+  mdrun guide documents --section examples-by-task
   mdrun guide documents --sections
   mdrun guide documents --section first-recording
   mdrun guide sessions --section warm-execution

@@ -339,7 +339,7 @@ The filter is on the second line. Use the block number from your inventory becau
 
 > Start with `mdrun --help`. Use `mdrun COMMAND --help` for unfamiliar commands. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
 
-If the agent needs more detail, mdrun can show one offline section at a time. Use `mdrun guide documents --sections` to find an ID, then `mdrun guide documents --section ID`.
+For a [worked example of a CLI walkthrough](docs/guides/documents.md#showcase-cli-options), run `mdrun guide documents --section showcase-cli-options`. See how the author uses headings, keeps the input fixed and explains each result. Find [examples by task](docs/guides/documents.md#examples-by-task) with `mdrun guide documents --section examples-by-task`.
 
 **For a living notebook**, give the agent a question and a repeatable data source.
 

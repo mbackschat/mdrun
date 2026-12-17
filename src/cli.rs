@@ -36,7 +36,7 @@ pub enum Command {
         title: OsString,
     },
 
-    /// Append a Markdown note.
+    /// Append a Markdown heading or explanation.
     #[command(after_long_help = help::NOTE)]
     Note {
         /// Existing document to update.

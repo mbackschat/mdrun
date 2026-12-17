@@ -30,7 +30,7 @@ mdrun\-init(1)
 Create a new Markdown document
 .TP
 mdrun\-note(1)
-Append a Markdown note
+Append a Markdown heading or explanation
 .TP
 mdrun\-exec(1)
 Run code and append it with its output
@@ -76,6 +76,13 @@ Open demo.md. Remove the last .csv argument and rerun mdrun verify demo.md.
 The diff shows \*(Aqsales\*(Aq changing to \*(Aqsales.csv\*(Aq. verify exits 1.
 
 Replay can change files. Inspect unfamiliar commands with list and preview.
+
+Showcasing CLI options? Deliver a verified walkthrough.md.
+Use init for the title and note for ## task headings. Explain the input.
+Use exec to compare the default with each option on that input. After each
+result, explain what changed and why it matters. Run verify on the file.
+  mdrun guide documents \-\-section showcase\-cli\-options
+  mdrun guide documents \-\-section examples\-by\-task
 
 Learn more:
   mdrun COMMAND \-\-help            Syntax and examples

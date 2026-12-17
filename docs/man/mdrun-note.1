@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH mdrun-note 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
-mdrun\-note \- Append a Markdown note
+mdrun\-note \- Append a Markdown heading or explanation
 .SH SYNOPSIS
 \fBmdrun note\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIFILE\fR> [\fITEXT\fR]
 .SH DESCRIPTION
-Append a Markdown note
+Append a Markdown heading or explanation
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
@@ -22,9 +22,12 @@ Existing document to update
 Markdown text (default: stdin)
 .SH EXTRA
 Examples:
+  mdrun note demo.md \*(Aq## Extract a filename\*(Aq
   mdrun note demo.md \*(AqRemove the directory and file extension.\*(Aq
   printf \*(Aq%s\\n\*(Aq \*(AqKeep the original file.\*(Aq | mdrun note demo.md
 
+Explain the input and option before exec. Interpret the output afterward.
+See mdrun guide documents \-\-section showcase\-cli\-options
 Use mdrun pop demo.md to undo the last entry.
 .SH EXIT STATUS
 .PP
