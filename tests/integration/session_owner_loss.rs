@@ -175,6 +175,29 @@ impl Run {
         }
     }
 
+    pub(super) fn wait_for_author(&mut self) -> PathBuf {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            let status = self.child.try_wait().unwrap();
+            if status.is_some() || Instant::now() >= deadline {
+                let status =
+                    status.map_or_else(|| "still running".to_owned(), |exit| exit.to_string());
+                let stderr = fs::read(self.directory.join("stderr")).unwrap_or_default();
+                panic!(
+                    "author session configuration unavailable, host {status}, stderr: {}",
+                    String::from_utf8_lossy(&stderr[..stderr.len().min(4096)])
+                );
+            }
+            if let Ok(path) = fs::read_to_string(self.directory.join("client-path")) {
+                let client = PathBuf::from(path.trim_end_matches('\n'));
+                if client.is_absolute() && client.is_file() {
+                    return client;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     pub(super) fn kill_owner(&mut self) {
         self.child.kill().unwrap();
         self.child.wait().unwrap();
@@ -212,6 +235,23 @@ impl Drop for Run {
         }
         let _ = fs::remove_dir_all(&self.directory);
     }
+}
+
+#[test]
+fn owner_loss_fixture_exposes_early_author_failure_before_teardown() {
+    let directory =
+        std::env::temp_dir().join(format!("mdrun-author-exit-{}", uuid::Uuid::new_v4()));
+    fs::create_dir(&directory).unwrap();
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "echo author-unavailable >&2; exit 17"]);
+    let mut run = Run::spawn(directory, &mut command);
+    let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.wait_for_author()))
+        .unwrap_err();
+    let reason = error.downcast_ref::<String>().unwrap();
+    assert!(
+        reason.contains("author-unavailable") && reason.contains("17"),
+        "{reason}"
+    );
 }
 
 #[test]
@@ -374,19 +414,8 @@ fn host_sigkill_retains_declared_listener_until_cold_descendant_cleanup() {
         .current_dir(&directory);
     reservation.release_listener();
     let mut managed = Run::spawn(directory, &mut command);
-    wait_until("author session configuration", || {
-        fs::read_to_string(managed.directory.join("client-path"))
-            .ok()
-            .is_some_and(|path| {
-                Path::new(path.trim()).is_absolute() && Path::new(path.trim()).is_file()
-            })
-    });
+    let client_path = managed.wait_for_author();
     drop(reservation);
-    let client_path = PathBuf::from(
-        fs::read_to_string(managed.directory.join("client-path"))
-            .unwrap()
-            .trim(),
-    );
     managed.private = Some(client_path.parent().unwrap().to_path_buf());
     let status_path = client_path.parent().unwrap().join("custody.status.json");
     wait_until("cold payload readiness", || {

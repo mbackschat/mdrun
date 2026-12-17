@@ -172,17 +172,8 @@ fn check_loss(loss: Loss) {
         .current_dir(&directory);
     reservation.release_listener();
     let mut managed = Run::spawn(directory, &mut command);
-    wait_until("native author configuration", || {
-        assert!(
-            managed.child.try_wait().unwrap().is_none(),
-            "session exited before author startup: {}",
-            String::from_utf8_lossy(&fs::read(managed.directory.join("stderr")).unwrap())
-        );
-        managed.directory.join("client-path").exists()
-    });
+    let client = managed.wait_for_author();
     drop(reservation);
-    let client = PathBuf::from(fs::read_to_string(managed.directory.join("client-path")).unwrap());
-    assert!(client.is_absolute() && client.is_file());
     managed.private = Some(client.parent().unwrap().to_owned());
     let status_path = client.parent().unwrap().join("custody.status.json");
     wait_until("accepted warm invocation and descendant readiness", || {
