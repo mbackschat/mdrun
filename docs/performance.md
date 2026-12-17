@@ -2,6 +2,19 @@
 
 To decide whether reusing application initialization helps a workload, compare complete sessions against an independent cold launcher and verify what actually ran. The measurements below answer two narrower questions: how much a finite synthetic document benefited from warm execution, and how a coordinator change affected tiny calls and streaming. They do not establish a general application speedup.
 
+## Batch custody waits
+
+On 2026-12-17, macOS arm64 release builds verified a single document with one cold call to `/bin/echo check` through a binding named `tool`. The control adds `sleep 1` before the same command. Each run required matching output, empty batch streams, a successful exit, one reported cold call and clean cleanup. Timings cover the complete process after one excluded warmup per case.
+
+| Revision | Median of five runs | Median with one second of sleep | Batch context switches | Custodian context switches |
+| --- | ---: | ---: | --- | --- |
+| `7ac64defe05b31bccc5849e594fc932637a6eb5f` | 139.0 ms | 1,142.1 ms | 348, 350, 416 | 187, 186, 205 |
+| `ce69a30505e0c12f8a5b991c2baf04642fa71764` | 54.2 ms | 1,067.4 ms | 167, 175, 181 | 61, 64, 67 |
+
+The executable SHA-256 values in table order were `857cf15a7f387951e8942f10c0398d3ba0471a644886330be89e83ffd044207a` and `d387607ef7ca77bd9059ffe2f6542b58c8c8b9bbc221d7ea88bd2345971a5949`. The second build includes dependency updates and the [custody changes](plans/scheduling.md#scope-transitions). These measurements predate the final redundant-stop guard and version bump.
+
+Three separate runs used a 1.5 second sleep. Starting 250 ms after launch, the probe sampled the change in each process’s `PROC_PIDTASKINFO` context-switch counter over one second. The batch count includes the scheduler and broker. These counters approximate idle activity and include scheduling effects. They cannot isolate individual wakeups or attribute the full wall-time difference to one change. The scheduler, signal fallback and process-exit checks still use bounded waits.
+
 ## Current host comparison
 
 The original complete-session table below predates the event-driven host coordinator. On 2026-11-16, the existing benchmark was repeated with the current optimized host, using the same three prepared SDK archive versions and the unchanged changing-file workload. No heavier fixture, artificial startup delay or target speedup was introduced.

@@ -1,8 +1,14 @@
 # Implementation plan
 
-GitHub and Homebrew now publish [mdrun 0.4.0](https://github.com/mbackschat/mdrun/releases/tag/v0.4.0). [Distribution](distribution.md#published-040-checkpoint) records the exact revision, workflow results, installation checks and platform limits. The public version-1 contract remains frozen. The [historical timeout, remaining polling and structural debt](#open-simplification-findings) remain open.
+The [latest GitHub release](https://github.com/mbackschat/mdrun/releases/latest) and the [Homebrew formula](https://github.com/mbackschat/homebrew-tap/blob/main/Formula/mdrun.rb) have separate [publication gates](distribution.md#how-maintainers-qualify-these-artifacts). The public version-1 contract remains frozen. The [historical publication timeout](#open-simplification-findings) remains unattributed.
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
+
+## 0.4.2 changes
+
+- [Showcase CLI options](guides/documents.md#showcase-cli-options) and discover [optional warm execution](guides/sessions.md#warm-execution) from CLI help. Ordinary recording and verification still require no SDK.
+- [Batch custody](plans/scheduling.md#scope-transitions) checks deadlines before admitting queued work, discards buffered launches after observed owner loss and preserves earlier uncertainty through shutdown. A global stop supersedes per-scope stops.
+- [Reviewed dependency updates](dependencies.md#jvm-sdk-development-dependency) include the Jackson security fix. Peer tests bound control replies and omit application payloads from failure diagnostics.
 
 ## 0.4.1 changes
 
@@ -47,15 +53,12 @@ Read-only review did not establish a reachable unbounded standalone pending queu
 
 ## Open simplification findings
 
-The completed tasks above cover demonstrated fixes and the measured host-coordinator improvement. The following findings remain open; qualification passes are not evidence that their causes or costs have disappeared. The order below is the recommended next work, not a claim that all three are demonstrated product defects.
+The original hosted blocked-publication timeout remains unattributed. The [external deadline guard](../tests/integration/verify_many.rs) now captures custody snapshots, spool and publication progress, report presence, bounded stderr and process wait channels before teardown. An injected timeout verifies capture with the child still alive. On recurrence, use those observations to distinguish blocked publication, retained custody and a parent waiting after release. Only causal evidence can establish the original failure.
 
-| Priority | Open finding | Recommended next work and completion evidence |
-| --- | --- | --- |
-| 1 | Original hosted publication timeout remains unattributed | Preserve custody snapshots, batch wait state and relevant process observations before teardown on abnormal completion, and guard that evidence path with an injected failure. The current guard preserves custody snapshots and stderr on its external timeout; this does not reconstruct the missing original trace. Investigate a captured recurrence against explicit hypotheses. Close the historical attribution only with causal evidence; repeated green runs or the separate `bbe19d9` reproduction cannot prove it. |
-| 2 | Broker and custodian still poll | The [broker](../src/session/broker.rs) retains a 5 ms tick, and the [custodian](../src/session/custody.rs) waits on its owner socket for up to a nominal 10 ms before scanning anchor activity. Measure remaining handoff latency and idle wakeups before changing these waits; the interval is not a scheduler-independent latency bound. Qualify any readiness-driven replacement with before/after measurements, missed-wakeup guards, deadline priority, owner loss and retained-custody controls. Host-only measurements do not close this item. |
-| 3 | Duplicated scope transitions and large batch orchestration remain maintenance risks | Separate batch admission, publication and finalization into reviewable responsibilities under existing failure/reporting guards. Audit broker/custodian transitions against one explicit transition contract, preserving independent validation at the native authority boundary. Share only genuinely identical rules; do not equate fewer copies with safer ownership. Require behavior-preserving lifecycle/reporting tests and independent review before closing the structural work. |
-
-Release review must explicitly account for the unresolved incident and distinguish it from performance work and maintenance debt.
+| Follow-up | Evidence and limits |
+| --- | --- |
+| Broker and custodian waits | [Before and after measurements](performance.md#batch-custody-waits) and wakeup, deadline, owner-loss and retention controls cover the new readiness waits. Signals, post-EOF process checks, anchor reaping and scheduler completion still require bounded checks in this implementation. |
+| Scope transitions and batch responsibilities | [Transition contract](plans/scheduling.md#scope-transitions) records the two authorities. Independent review of `ce69a30` accepted the separated admission, ordered publication, finalization and native scope lookup. Review identified a redundant post-stop write. A simulated closed writer reproduces it and guards the correction in `bfe09b5`. |
 
 ## Earlier candidate evidence
 
@@ -83,7 +86,7 @@ The independent review of the pre-rewrite source and unfinished working tree on 
 | F8: weak peer-suite oracles | Prove refused calls never invoke applications and active uncredited input fails; align applicable lifecycle controls across SDKs |
 | F9: batch output limits | Document disk spool growth and input-ordered publication delays; keep these explicit in the public contract |
 
-The review also identified maintenance risks: duplicated broker/custodian scope transitions, a large batch orchestration closure, unused standalone custody configuration in scoped execution, and unchecked empty process argv. The last two are corrected; retain independent transition validation around the remaining maintenance surfaces. Architecture/SDK guides, versioned SDK packaging, pinned preparation, release qualification gates and toolchain attribution are implemented and qualified. Registry publication alone is [deferred](DEFERRED.md); authorized GitHub/Homebrew publication retains the distribution gates.
+The review also identified maintenance risks: duplicated broker/custodian scope transitions, a large batch orchestration closure, unused standalone custody configuration in scoped execution, and unchecked empty process argv. All four have been addressed. Keep the [independent transition checks](plans/scheduling.md#scope-transitions) at the native boundary. Architecture/SDK guides, versioned SDK packaging, pinned preparation, release qualification gates and toolchain attribution are implemented and qualified. Registry publication alone is [deferred](DEFERRED.md); authorized GitHub/Homebrew publication retains the distribution gates.
 
 Remediation on 2026-11-16 addresses F1 and F3–F9: failure reporting now runs outside batch orchestration, stale reports are invalidated before admission, shared atomic report publication rejects existing and dangling aliases, failed startup reaps its custodian, and bounded diagnostics cannot hold the parent on an unread pipe. SDK regressions cover interrupts, identity/framing, refusal effects and active uncredited input. The [architecture](architecture.md) and owning guides explain the implemented boundaries and limitations. Standalone custody configuration is now constructed only in standalone execution.
 
