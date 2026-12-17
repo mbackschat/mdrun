@@ -33,7 +33,14 @@ pub const EXEC: &str = "Examples:
 
 The program reads EOF on stdin unless its code provides input.
 exec prints and records combined stdout and stderr, even on failure.
-It returns the program's exit status. Undo with mdrun pop demo.md.";
+It returns the program's exit status. Undo with mdrun pop demo.md.
+
+Recordings need no SDK by default. For repeated Python, JVM or Node.js calls,
+opt in to a warm session with an SDK adapter and mdrun session --binding.
+Without an adapter, ask the user before recording whether to run normally
+or add SDK support to share startup.
+For a binding named mytool, use sh 'mytool' here. 'python3 tool.py' bypasses it.
+See mdrun guide sessions --section warm-execution";
 
 pub const IMAGE: &str = "Examples (screenshot.png must exist):
   mdrun image demo.md screenshot.png
@@ -78,9 +85,13 @@ Diffs and errors exit 1.
 --output writes updated captures even on a mismatch. Review the copy before
 replacing the original. Using the input path as --output updates it in place.
 
-With --binding, fast allows worker reuse and cold starts fresh processes.
+Warm replay for a Python, JVM or Node.js CLI with an SDK adapter:
+  mdrun verify demo.md --binding binding.json --require-warm --report warm.json
+
+The default mode with --binding is fast. Eligible calls share startup.
+Use --mode cold instead of --require-warm to start fresh processes.
 Check warm_calls in the report. --require-warm applies only to forwarded calls.
-See mdrun guide sessions --section what-you-prepare for setup.";
+See mdrun guide sessions --section warm-execution";
 
 pub const EXTRACT: &str = "Examples:
   mdrun extract demo.md
@@ -102,7 +113,7 @@ See mdrun guide documents --section find-inspect-and-recreate for fields.";
 pub const GUIDE: &str = "Examples:
   mdrun guide documents --sections
   mdrun guide documents --section first-recording
-  mdrun guide sessions
+  mdrun guide sessions --section warm-execution
   mdrun guide sync --sections
 
 Omit section options to read the whole topic. Repository links point to
@@ -118,13 +129,15 @@ and output. The original fenced source keeps its spacing and line endings.";
 pub const SESSION: &str = "Example with a prepared binding and your author script:
   mdrun session --binding binding.json --report session.json -- sh author.sh
 
-The session puts the bound command first on PATH. Eligible calls share at most
-one sequential worker. Cold mode uses the packaged launcher without a worker.
+Put your mdrun exec calls in author.sh. Use the binding's command name in sh.
+The session puts that command first on PATH. Eligible calls share at most
+one sequential worker. Check warm_calls and worker_starts in session.json.
+Cold mode uses the packaged launcher without a worker.
 Accepted calls are never retried. Infrastructure or cleanup failure fails the
 session even if the script hides an error.
 Keep children in their assigned process group. Job control (set -m), separate
 groups and daemonization are unsupported and may go undetected.
-For adapter setup, see mdrun guide sessions --section what-you-prepare.";
+For SDK setup and replay, see mdrun guide sessions --section warm-execution";
 
 pub const VERIFY_MANY: &str = "Example with a prepared binding and independent documents:
   mdrun verify-many --binding binding.json --jobs 2 --report batch.json \\\n    -- first.md second.md

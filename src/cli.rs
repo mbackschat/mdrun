@@ -6,12 +6,16 @@ mod help;
 
 const MANAGED: &str = "Managed execution (requires --binding)";
 
+/// Record commands and output in executable Markdown. Replay to catch changes.
+///
+/// Recording and replay need no SDK by default. For repeated Python, JVM or
+/// Node.js calls, opt in to a warm session to share application startup.
+/// Use session or verify with --binding and the project's SDK adapter.
+/// No binding? Coding agents should ask the user before recording.
+///   "Record normally, or add SDK support to keep the CLI warm?"
+/// See mdrun guide sessions --section warm-execution
 #[derive(Debug, Parser)]
-#[command(
-    version,
-    about = "Record commands and output in executable Markdown. Replay to catch changes.",
-    after_long_help = help::ROOT
-)]
+#[command(version, verbatim_doc_comment, after_long_help = help::ROOT)]
 pub struct Cli {
     /// Run code in DIR. Document paths use the original cwd.
     #[arg(long, global = true, value_name = "DIR")]
@@ -156,7 +160,7 @@ pub enum Command {
         block: usize,
     },
 
-    /// Run a command with a reusable application worker.
+    /// Optional warm calls for Python, JVM or Node.js (SDK adapter).
     #[command(after_long_help = help::SESSION)]
     Session {
         #[command(flatten)]
@@ -166,7 +170,7 @@ pub enum Command {
         command: Vec<OsString>,
     },
 
-    /// Read offline guides.
+    /// Read offline guides, e.g. mdrun guide sessions.
     #[command(after_long_help = help::GUIDE)]
     Guide {
         /// Omit to list topics.

@@ -1,12 +1,12 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-guide 1 2026-12-13 "mdrun 0.4.1" "mdrun manual"
+.TH mdrun-guide 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
-mdrun\-guide \- Read offline guides
+mdrun\-guide \- Read offline guides, e.g. mdrun guide sessions
 .SH SYNOPSIS
 \fBmdrun guide\fR [\fB\-\-sections\fR] [\fB\-\-workdir\fR] [\fB\-\-section\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fITOPIC\fR]
 .SH DESCRIPTION
-Read offline guides
+Read offline guides, e.g. mdrun guide sessions
 .SH OPTIONS
 .TP
 \fB\-\-sections\fR
@@ -33,7 +33,7 @@ documents: Create, inspect, correct and verify executable Markdown
 .IP \(bu 2
 sync: Publish local Markdown excerpts and check for drift
 .IP \(bu 2
-sessions: Reuse an application and check routing and cleanup
+sessions: Keep a Python, JVM or Node.js CLI warm with an SDK adapter
 .IP \(bu 2
 reference: Exit codes, I/O, paths, environment and remote delivery
 .RE
@@ -41,7 +41,7 @@ reference: Exit codes, I/O, paths, environment and remote delivery
 Examples:
   mdrun guide documents \-\-sections
   mdrun guide documents \-\-section first\-recording
-  mdrun guide sessions
+  mdrun guide sessions \-\-section warm\-execution
   mdrun guide sync \-\-sections
 
 Omit section options to read the whole topic. Repository links point to

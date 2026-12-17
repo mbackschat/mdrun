@@ -112,7 +112,7 @@ fn pages() -> BTreeMap<String, Vec<u8>> {
             let mut bytes = Vec::new();
             clap_mangen::Man::new(command)
                 .title(&name)
-                .date("2026-12-13")
+                .date("2026-12-17")
                 .source(concat!("mdrun ", env!("CARGO_PKG_VERSION")))
                 .manual("mdrun manual")
                 .render(&mut bytes)

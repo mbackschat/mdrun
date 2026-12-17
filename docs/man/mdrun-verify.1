@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-verify 1 2026-12-13 "mdrun 0.4.1" "mdrun manual"
+.TH mdrun-verify 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
 mdrun\-verify \- Rerun commands and compare recorded output
 .SH SYNOPSIS
@@ -58,9 +58,13 @@ Diffs and errors exit 1.
 \-\-output writes updated captures even on a mismatch. Review the copy before
 replacing the original. Using the input path as \-\-output updates it in place.
 
-With \-\-binding, fast allows worker reuse and cold starts fresh processes.
+Warm replay for a Python, JVM or Node.js CLI with an SDK adapter:
+  mdrun verify demo.md \-\-binding binding.json \-\-require\-warm \-\-report warm.json
+
+The default mode with \-\-binding is fast. Eligible calls share startup.
+Use \-\-mode cold instead of \-\-require\-warm to start fresh processes.
 Check warm_calls in the report. \-\-require\-warm applies only to forwarded calls.
-See mdrun guide sessions \-\-section what\-you\-prepare for setup.
+See mdrun guide sessions \-\-section warm\-execution
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

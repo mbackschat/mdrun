@@ -1,8 +1,23 @@
-# Reuse a qualified application
+# Reuse application startup across CLI calls
 
-A command-line application normally starts a new process for every call. In a walkthrough with many calls, that can mean starting the JVM, loading Node modules or importing Python code over and over. A managed session lets eligible calls share an initialized application process, called a worker. Each call still runs against its current inputs; results are not cached.
+## Warm execution
 
-Reusing a process also reuses its state. The application developer must supply an adapter that selects safe calls and checks that the worker is ready for the next one. mdrun manages the session around that adapter; it cannot make an arbitrary script safe to reuse. The [runnable Python example](../examples/warm-python.md) includes the application, adapter and setup so you can try the complete workflow before preparing your own.
+Ordinary `mdrun exec` and `mdrun verify` need no SDK. Each CLI call normally starts a fresh process. In a long walkthrough that can mean starting the JVM, loading Node modules or importing Python code over and over. Opt in with `--binding` on `mdrun session` or `mdrun verify` to let eligible calls share an initialized process, called a worker. Every call still runs against its current inputs.
+
+**Check the project first.** Warm execution requires an application adapter built with the mdrun SDK for [Python](../../sdk/python/README.md), [JVM](../../sdk/jvm/README.md) or [Node.js](../../sdk/node/README.md). The SDK passes requests to the adapter, which decides which calls can safely share state. Look for a prepared binding, a JSON file that names the command and tells mdrun how to start the worker and the ordinary CLI.
+
+**If the project lacks a binding**, agents should ask the user before recording which route to take. Recommend ordinary recording for a short walkthrough. Offer to prepare an adapter and binding when repeated startup dominates the work. Run `mdrun guide sessions --section what-you-prepare` for the adapter requirements and binding format. The [runnable Python example](../examples/warm-python.md) supplies all the pieces.
+
+**With a prepared binding**, use its `name` in your shell blocks. For example, if the name is `mytool`, mdrun puts a temporary `mytool` command first on PATH. Calling `mytool` forwards the request. Running `python3 tool.py`, `java -jar tool.jar` or `node tool.js` directly bypasses it.
+
+To record, put your ordinary `mdrun init` and `mdrun exec` commands for `demo.md` in a script called `author.sh`. Wrap the entire script in one session. To replay an existing document, run just the second command. Replace `binding.json` with your project's binding.
+
+```sh
+mdrun session --binding binding.json --report session.json -- sh author.sh
+mdrun verify demo.md --binding binding.json --require-warm --report warm.json
+```
+
+Recording and replay each start a separate session. For two eligible calls in each, check each JSON report for `warm_calls` of 2 and `worker_starts` of 1. A successful `--require-warm` check alone can miss commands that bypassed the binding.
 
 Managed sessions follow the frozen version-1 contract. Release qualification and publication gates are tracked in [PLAN](../PLAN.md).
 

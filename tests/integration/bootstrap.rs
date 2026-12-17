@@ -379,6 +379,58 @@ fn short_help_stays_compact_while_long_help_supplies_a_working_recipe() {
 }
 
 #[test]
+fn root_help_identifies_warm_sessions_before_the_examples() {
+    for args in [&["-h"][..], &["--help"], &["help"]] {
+        let help = String::from_utf8(run(args).stdout).unwrap();
+        let summary = help
+            .lines()
+            .find(|line| line.trim_start().starts_with("session "))
+            .unwrap();
+        for term in ["Python", "JVM", "Node", "warm", "SDK", "adapter"] {
+            assert!(summary.contains(term), "{args:?} missing {term}: {summary}");
+        }
+    }
+}
+
+#[test]
+fn warm_help_leads_from_recording_and_replay_to_offline_setup() {
+    let guide = "mdrun guide sessions --section warm-execution";
+    for args in [
+        &["--help"][..],
+        &["exec", "--help"],
+        &["verify", "--help"],
+        &["session", "--help"],
+    ] {
+        let help = String::from_utf8(run(args).stdout).unwrap();
+        assert!(help.contains("SDK"), "{args:?} missing SDK requirement");
+        assert!(help.contains(guide), "{args:?} missing {guide}");
+        if args == ["--help"] || args == ["exec", "--help"] {
+            assert!(help.contains("no SDK by default"), "{args:?}");
+            assert!(help.contains("opt in"), "{args:?}");
+            assert!(help.contains("ask the user before recording"), "{args:?}");
+        }
+    }
+    let section = run(&guide.split_whitespace().skip(1).collect::<Vec<_>>());
+    assert!(section.status.success(), "{:?}", section.stderr);
+    let section = String::from_utf8(section.stdout).unwrap();
+    for term in [
+        "adapter",
+        "ask the user before recording",
+        "sdk/python/README.md",
+        "sdk/jvm/README.md",
+        "sdk/node/README.md",
+        "mdrun guide sessions --section what-you-prepare",
+        "mdrun session --binding",
+        "mdrun verify",
+        "--require-warm",
+        "warm_calls",
+        "worker_starts",
+    ] {
+        assert!(section.contains(term), "missing {term}: {section}");
+    }
+}
+
+#[test]
 fn verify_help_separates_binding_options_from_ordinary_replay() {
     for flag in ["-h", "--help"] {
         let help = String::from_utf8(run(&["verify", flag]).stdout).unwrap();

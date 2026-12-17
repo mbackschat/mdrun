@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-exec 1 2026-12-13 "mdrun 0.4.1" "mdrun manual"
+.TH mdrun-exec 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
 mdrun\-exec \- Run code and append it with its output
 .SH SYNOPSIS
@@ -31,6 +31,13 @@ Examples:
 The program reads EOF on stdin unless its code provides input.
 exec prints and records combined stdout and stderr, even on failure.
 It returns the program\*(Aqs exit status. Undo with mdrun pop demo.md.
+
+Recordings need no SDK by default. For repeated Python, JVM or Node.js calls,
+opt in to a warm session with an SDK adapter and mdrun session \-\-binding.
+Without an adapter, ask the user before recording whether to run normally
+or add SDK support to share startup.
+For a binding named mytool, use sh \*(Aqmytool\*(Aq here. \*(Aqpython3 tool.py\*(Aq bypasses it.
+See mdrun guide sessions \-\-section warm\-execution
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

@@ -1,12 +1,12 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun-session 1 2026-12-13 "mdrun 0.4.1" "mdrun manual"
+.TH mdrun-session 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
-mdrun\-session \- Run a command with a reusable application worker
+mdrun\-session \- Optional warm calls for Python, JVM or Node.js (SDK adapter)
 .SH SYNOPSIS
 \fBmdrun session\fR [\fB\-\-workdir\fR] [\fB\-\-mode\fR] [\fB\-\-report\fR] [\fB\-\-trace\fR] [\fB\-\-require\-warm\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-binding\fR> <\fICOMMAND\fR>
 .SH DESCRIPTION
-Run a command with a reusable application worker
+Optional warm calls for Python, JVM or Node.js (SDK adapter)
 .SH OPTIONS
 .TP
 \fB\-\-binding\fR \fI<BINDING>\fR
@@ -36,13 +36,15 @@ Command and arguments to run in the session
 Example with a prepared binding and your author script:
   mdrun session \-\-binding binding.json \-\-report session.json \-\- sh author.sh
 
-The session puts the bound command first on PATH. Eligible calls share at most
-one sequential worker. Cold mode uses the packaged launcher without a worker.
+Put your mdrun exec calls in author.sh. Use the binding\*(Aqs command name in sh.
+The session puts that command first on PATH. Eligible calls share at most
+one sequential worker. Check warm_calls and worker_starts in session.json.
+Cold mode uses the packaged launcher without a worker.
 Accepted calls are never retried. Infrastructure or cleanup failure fails the
 session even if the script hides an error.
 Keep children in their assigned process group. Job control (set \-m), separate
 groups and daemonization are unsupported and may go undetected.
-For adapter setup, see mdrun guide sessions \-\-section what\-you\-prepare.
+For SDK setup and replay, see mdrun guide sessions \-\-section warm\-execution
 .SH EXIT STATUS
 .PP
 \&An exit status answers a different question for recording, verification and managed execution. Check which command produced it before using it as a success condition.

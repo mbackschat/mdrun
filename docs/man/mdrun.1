@@ -1,12 +1,19 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH mdrun 1 2026-12-13 "mdrun 0.4.1" "mdrun manual"
+.TH mdrun 1 2026-12-17 "mdrun 0.4.1" "mdrun manual"
 .SH NAME
 mdrun \- Record commands and output in executable Markdown. Replay to catch changes.
 .SH SYNOPSIS
 \fBmdrun\fR [\fB\-\-workdir\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 Record commands and output in executable Markdown. Replay to catch changes.
+.PP
+Recording and replay need no SDK by default. For repeated Python, JVM or
+Node.js calls, opt in to a warm session to share application startup.
+Use session or verify with \-\-binding and the project\*(Aqs SDK adapter.
+No binding? Coding agents should ask the user before recording.
+  "Record normally, or add SDK support to keep the CLI warm?"
+See mdrun guide sessions \-\-section warm\-execution
 .SH OPTIONS
 .TP
 \fB\-\-workdir\fR \fI<DIR>\fR
@@ -53,10 +60,10 @@ mdrun\-preview(1)
 Show a command by block number without running it
 .TP
 mdrun\-session(1)
-Run a command with a reusable application worker
+Optional warm calls for Python, JVM or Node.js (SDK adapter)
 .TP
 mdrun\-guide(1)
-Read offline guides
+Read offline guides, e.g. mdrun guide sessions
 .SH EXTRA
 Try it in an empty directory:
     mdrun init demo.md \*(AqExtract a filename from a path\*(Aq

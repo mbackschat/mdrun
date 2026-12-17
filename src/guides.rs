@@ -14,7 +14,7 @@ pub enum Topic {
     Documents,
     /// Publish local Markdown excerpts and check for drift.
     Sync,
-    /// Reuse an application and check routing and cleanup.
+    /// Keep a Python, JVM or Node.js CLI warm with an SDK adapter.
     Sessions,
     /// Exit codes, I/O, paths, environment and remote delivery.
     Reference,

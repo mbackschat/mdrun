@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Discover [warm execution](docs/guides/sessions.md#warm-execution) in `mdrun --help`. Run `mdrun guide sessions --section warm-execution` for Python, JVM and Node.js SDK links, recording and replay commands, and how to confirm worker reuse.
+
 ## 0.4.1 — 2026-12-13
 
 - Fix a [JVM worker race](sdk/jvm/README.md#shutdown-and-limits) that could drop a protocol fault when the host replied immediately after a complete frame.

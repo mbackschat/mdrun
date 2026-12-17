@@ -337,7 +337,7 @@ The filter is on the second line. Use the block number from your inventory becau
 
 **For a pull request**, give the agent this prompt in a project with mdrun installed.
 
-> Start with `mdrun -h`. Use `mdrun COMMAND --help` for unfamiliar commands. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
+> Start with `mdrun --help`. Use `mdrun COMMAND --help` for unfamiliar commands. Create `walkthrough.md` to demonstrate the CLI feature you just implemented. Show the default behavior, then run the same input with the new option. Include one edge case a reviewer might miss. Explain each result. Use small, repeatable inputs, list prerequisites and avoid private data or destructive operations. Capture real output with `mdrun exec`. Check it against the requirements, then run `mdrun verify walkthrough.md` and report the outcome.
 
 If the agent needs more detail, mdrun can show one offline section at a time. Use `mdrun guide documents --sections` to find an ID, then `mdrun guide documents --section ID`.
 
@@ -559,6 +559,7 @@ The build produces `target/release/mdrun`. To use it even with Homebrew’s vers
 | --- | --- |
 | Find a command quickly | `mdrun -h` |
 | Try a complete recording and replay | `mdrun --help` |
+| Check whether a Python, JVM or Node.js CLI can [reuse startup](docs/guides/sessions.md#warm-execution) | `mdrun guide sessions --section warm-execution` |
 | Look up a command's options | `mdrun verify --help` |
 | Read an offline guide | `mdrun guide documents`, `mdrun guide sync`, `mdrun guide sessions` or `mdrun guide reference` |
 | Read the installed manuals | `man mdrun` or `man mdrun-verify` with packaged installs |
