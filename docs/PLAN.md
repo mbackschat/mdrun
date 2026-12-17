@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [latest GitHub release](https://github.com/mbackschat/mdrun/releases/latest) and the [Homebrew formula](https://github.com/mbackschat/homebrew-tap/blob/main/Formula/mdrun.rb) have separate [publication gates](distribution.md#how-maintainers-qualify-these-artifacts). The public version-1 contract remains frozen. The [historical publication timeout](#open-simplification-findings) remains unattributed.
+GitHub and Homebrew publish [mdrun 0.4.2](https://github.com/mbackschat/mdrun/releases/tag/v0.4.2). [Distribution](distribution.md#published-042-checkpoint) records the source revision, installation checks, SDK results and the Linux arm64 build metadata difference. The public version-1 contract remains frozen. The [historical publication timeout](#open-simplification-findings) remains unattributed.
 
 The [first release checkpoint](distribution.md#published-010-checkpoint) retains the original publication and installation evidence.
 

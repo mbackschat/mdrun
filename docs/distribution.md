@@ -12,6 +12,24 @@ The owner selected public GitHub hosting, MIT licensing, Homebrew and Linux pack
 | Reproduce a package as a maintainer | [Local build and packaging](#build-and-package-locally) |
 | Publish an authorized release | [Release gates](#before-the-first-release), then [publication and Homebrew](#publish-and-update-homebrew) |
 
+## Published 0.4.2 checkpoint
+
+GitHub published [0.4.2](https://github.com/mbackschat/mdrun/releases/tag/v0.4.2) on 2026-12-17 at 01:49:33 UTC from `dc1b38ab62077aab3481c3511e5ed1e4e52dabb8`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49951830451), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49951830361), the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49951831917) and the [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49953064730) passed on attempt 1.
+
+All 17 public downloads matched the tag artifacts and GitHub’s SHA-256 digests. All 15 entries in `SHA256SUMS` passed. Each native archive contained all 14 manuals, the license and both notice files. The [published formula](https://github.com/mbackschat/homebrew-tap/commit/36d27bc589abf69f1412931387624757d9677307) matched the release asset byte for byte. Both candidate and public Homebrew checks passed on all three platforms, including installation, audit, testing and removal.
+
+| Target | Executable bytes | Archive bytes | Unpacked file bytes |
+| --- | ---: | ---: | ---: |
+| macOS arm64 | 4,467,664 | 2,667,985 | 22,942,856 |
+| Linux x86_64 | 5,460,912 | 2,984,503 | 23,936,104 |
+| Linux arm64 | 4,723,080 | 2,817,802 | 23,198,272 |
+
+All native archive paths and modes matched the dry run. The only file-content difference was in the Linux arm64 executable. Of 21 differing bytes, 20 were the GNU build ID and one was the GCC package revision in `.comment`. The build records show Ubuntu GCC 13.3.0 packages ending in `24.04.2` for the dry run and `24.04.1` for the tag. Code sections matched. Use the published [checksums](https://github.com/mbackschat/mdrun/releases/download/v0.4.2/SHA256SUMS) when pinning downloads.
+
+The public preparation helper verified the JVM, Node and Python SDK downloads on macOS arm64. The wheel check used `uv` to install the 13,703-byte Python wheel directly from the release. All four SDK installations passed the same checks through the published host. Two cold calls started zero workers. Two required-warm calls reused one worker. All eight sessions reported clean cleanup.
+
+A local cold owner-loss fixture once timed out waiting for the author’s configuration path. The original stderr was lost. An injected early exit reproduced that diagnostic gap and now reports host status and stderr. The timeout did not recur in the subsequent local suite or hosted checks. Its cause and the [earlier publication timeout](PLAN.md#open-simplification-findings) remain unconfirmed.
+
 ## Published 0.4.0 checkpoint
 
 GitHub published [0.4.0](https://github.com/mbackschat/mdrun/releases/tag/v0.4.0) on 2026-12-13 at 21:38:46 UTC from `5604ce488470a1b87350ffa42d167acea0581011`. [Source CI](https://github.com/mbackschat/mdrun/actions/runs/49165976485), [CodeQL](https://github.com/mbackschat/mdrun/actions/runs/49165976350), the [packaging dry run](https://github.com/mbackschat/mdrun/actions/runs/49165976240) and the [tag workflow](https://github.com/mbackschat/mdrun/actions/runs/49166677354) passed on attempt 1.
